@@ -4,7 +4,7 @@ A tool to download and flash Debian images on the board.
 
 ## Docs
 
-For a full guide on how to use it, see the [User documentation](https://docs.arduino.cc/tutorials/uno-q/update-image/).
+For a full guide on how to use it, see the [Flash a Linux Image](https://docs.arduino.cc/software/app-lab/configure/flash/#use-the-arduino-flasher-cli) tutorial.
 
 ## Build and test it locally
 
