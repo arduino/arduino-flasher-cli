@@ -4,39 +4,7 @@ A tool to download and flash Debian images on the board.
 
 ## Docs
 
-For a full guide on how to use it, see the [Flash a Linux Image](https://docs.arduino.cc/software/app-lab/configure/flash/) tutorial.
-
-## Requirements
-
-- An Arduino UNO Q board
-- A USB-C data cable
-- A jumper cap or a female-to-female jumper wire, to put the board in EDL mode
-- At least 12 GB of free disk space, to download and extract the image
-
-## Flash the board
-
-Flashing erases the Linux system and the data stored on the board. Back up anything you want to keep first.
-
-1. Put the board in **Emergency Download Mode (EDL)**. Disconnect the board from your computer and from any power source, then short the two `JCTL` boot pins, `GND` (upper row) and `USB_BOOT` (lower row), with the jumper.
-
-   Short the pins **before** connecting the board: if the board is already connected, the tool waits at `Waiting for EDL device`.
-
-2. With the jumper in place, connect the board to your computer with the USB-C cable.
-3. Run:
-
-   ```sh
-   ./arduino-flasher-cli flash unoq
-   ```
-
-   On Windows, run `.\arduino-flasher-cli.exe flash unoq`.
-
-4. Confirm when prompted. The tool downloads the latest image, verifies its checksum, extracts it and flashes the board. Flashing takes several minutes and cannot be stopped once it starts.
-5. When the tool reports that the board has been successfully flashed:
-   1. Disconnect the USB-C cable.
-   2. Remove the jumper from the `JCTL` pins.
-   3. Reconnect the USB-C cable so the board boots the new image.
-
-If the tool stops at `Waiting for EDL device`, check that the jumper shorts the right pins and that it was in place before the board was connected.
+For a full guide on how to use it, see the [Flash a Linux Image](https://docs.arduino.cc/software/app-lab/configure/flash/#use-the-arduino-flasher-cli) tutorial.
 
 ## Build and test it locally
 
