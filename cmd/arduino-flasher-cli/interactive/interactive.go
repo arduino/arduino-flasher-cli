@@ -28,7 +28,7 @@ import (
 )
 
 // Run starts the interactive wizard and performs the flash.
-func Run(ctx context.Context) {
+func Run(ctx context.Context, keepImage bool) {
 	images := fetchImages(ctx)
 
 	boardIDs := slices.Sorted(maps.Keys(images))
@@ -93,6 +93,16 @@ func Run(ctx context.Context) {
 			Description(i18n.Tr("Use ↑/↓ to navigate, Enter to confirm")).
 			Options(versionOptions...).
 			Value(&selected),
+	))
+
+	// --keep sets the default answer.
+	groups = append(groups, huh.NewGroup(
+		huh.NewConfirm().
+			Title(i18n.Tr("Keep the image for later flashes?")).
+			Description(i18n.Tr("Store the downloaded image, so the next flash does not download it again")).
+			Affirmative(i18n.Tr("Yes")).
+			Negative(i18n.Tr("No")).
+			Value(&keepImage),
 	))
 
 	if board.PreserveUser {
@@ -173,7 +183,7 @@ func Run(ctx context.Context) {
 
 	rootSize := parseRootSize(variant.Capacity, rootPctStr, preserveUser)
 
-	opts := updater.FlashOptions{PreserveUser: preserveUser, RootSize: rootSize}
+	opts := updater.FlashOptions{PreserveUser: preserveUser, RootSize: rootSize, Keep: keepImage}
 	if err := updater.DownloadAndFlash(ctx, board.ID, selected, opts); err != nil {
 		feedback.Fatal(i18n.Tr("error flashing the board: %v", err), feedback.ErrBadArgument)
 	}

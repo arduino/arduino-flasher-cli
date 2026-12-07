@@ -18,6 +18,25 @@ Build it with `task build` and run:
 ./build/arduino-flasher-cli flash path/to/downloaded/image
 ```
 
+## Image store
+
+The flasher can save the images it downloads, so you do not download the same image again when you flash another board. The images are saved in the `arduino-flasher-cli` folder of your user cache: `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LocalAppData%` on Windows.
+
+To save an image, use `download`, or `flash` with `--keep`. The flash wizard asks if you want to save it. `flash` always uses a saved image when there is one.
+
+If a flash stops or fails, run it again: it does not download the image again from the start.
+
+```sh
+arduino-flasher-cli download unoq                        # save the latest image
+arduino-flasher-cli flash unoq --keep                    # flash, and save the image
+arduino-flasher-cli list unoq                            # the STORED column shows the saved images
+arduino-flasher-cli remove unoq --version 20250915-173   # delete one saved image
+arduino-flasher-cli remove --all                         # delete all the saved images
+arduino-flasher-cli prune                                # delete the files left by stopped or failed flashes
+```
+
+`download --dest-dir` and `flash --temp-dir` do not use the image store.
+
 ## Read an additional index
 
 Only the published indexes are read by default. `ARDUINO_FLASHER_ADDITIONAL_URLS`
