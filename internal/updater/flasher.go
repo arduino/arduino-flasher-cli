@@ -40,7 +40,6 @@ const (
 type FlashOptions struct {
 	Serial       string
 	PreserveUser bool
-	TempDir      string
 	RootSize     uint64
 	// Keep stores the archive in the image store after a successful flash.
 	Keep bool
@@ -50,7 +49,7 @@ type FlashOptions struct {
 // CLI needs; the daemon reports progress between the steps and uses them
 // directly instead.
 func DownloadAndFlash(ctx context.Context, boardID string, rel registry.Release, opts FlashOptions) error {
-	temp, err := store.TempDir("download-", opts.TempDir)
+	temp, err := store.TempDir("download-")
 	if err != nil {
 		return fmt.Errorf("error creating a temporary directory to extract the archive: %v", err)
 	}
@@ -59,12 +58,9 @@ func DownloadAndFlash(ctx context.Context, boardID string, rel registry.Release,
 	if err := checkFreeSpace(temp, 12, "download and extraction"); err != nil {
 		return err
 	}
-	// With a custom temp dir, the download stays in temp and is removed on exit.
-	imageStore := store.New(temp.String())
-	if opts.TempDir == "" {
-		if imageStore, err = store.Default(); err != nil {
-			return fmt.Errorf("could not open the image store: %w", err)
-		}
+	imageStore, err := store.Default()
+	if err != nil {
+		return fmt.Errorf("could not open the image store: %w", err)
 	}
 	archive, found, err := imageStore.Get(ctx, rel, opts.Keep, downloadInto(rel))
 	if err != nil {
@@ -88,7 +84,7 @@ func DownloadAndFlash(ctx context.Context, boardID string, rel registry.Release,
 // archive. The image does not say which board it is for, so the caller tells.
 func FlashImage(ctx context.Context, imagePath *paths.Path, boardID string, opts FlashOptions) error {
 	if !imagePath.IsDir() {
-		temp, err := store.TempDir("extract-", opts.TempDir)
+		temp, err := store.TempDir("extract-")
 		if err != nil {
 			return fmt.Errorf("error creating a temporary directory to extract the archive: %v", err)
 		}

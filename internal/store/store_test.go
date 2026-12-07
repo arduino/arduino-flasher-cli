@@ -117,7 +117,9 @@ func TestPruneKeepsOnlyStoredImages(t *testing.T) {
 	oldLayout := filepath.Join(c.Dir(), "204e82090918505a")
 	require.NoError(t, os.MkdirAll(oldLayout, 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(oldLayout, "image.tar.zst"), []byte("old"), 0o600))
-	temp, err := TempDir("extract-", root)
+	CacheDir = root
+	t.Cleanup(func() { CacheDir = "" })
+	temp, err := TempDir("extract-")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(temp.Join("payload").String(), []byte("crash"), 0o600))
 

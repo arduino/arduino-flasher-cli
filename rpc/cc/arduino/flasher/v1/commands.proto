@@ -56,9 +56,8 @@ message FlashRequest {
   // The version of the image to flash. Required: the most recent image is not
   // assumed, call List to pick one.
   string version = 1;
-  // The path in which the image will be downloaded and extracted.
-  // If an image file is already present, it will not be downloaded again.
-  string temp_path = 2;
+  // Ignored. The daemon uses the image store, set with --cache-dir.
+  string temp_path = 2 [deprecated = true];
   // Preserve user partition if possible.
   bool preserve_user = 3;
   // Serial number of the target board to flash, as a decimal integer string.
