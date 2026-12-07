@@ -19,8 +19,7 @@ service Flasher {
   // Starts the flashing process
   rpc Flash(FlashRequest) returns (stream FlashResponse);
 
-  // Returns the available space for a given filesystem path
-  // located on the arduino-flasher-cli storage device.
+  // Returns the available space on the disk of the image store.
   rpc GetAvailableFreeSpace(GetAvailableFreeSpaceRequest) returns (GetAvailableFreeSpaceResponse) {}
 }
 
@@ -88,8 +87,8 @@ message FlashResponse {
 }
 
 message GetAvailableFreeSpaceRequest {
-  // Filesystem path to be checked.
-  string path = 1;
+  // Ignored. The daemon checks the disk of the image store, set with --cache-dir.
+  string path = 1 [deprecated = true];
 }
 
 message GetAvailableFreeSpaceResponse {
