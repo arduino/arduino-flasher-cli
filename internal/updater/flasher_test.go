@@ -9,8 +9,53 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/arduino/go-paths-helper"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCreateNoUserProgram(t *testing.T) {
+	noUser := `<?xml version="1.0" ?>
+<data>
+  <program filename="../disk-sdcard.img.root" label="rootfs"/>
+  <program filename="gpt_main0.bin" label="PrimaryGPT"/>
+</data>
+`
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "with userdata",
+			in: `<?xml version="1.0" ?>
+<data>
+  <program filename="../disk-sdcard.img.root" label="rootfs"/>
+  <program filename="../disk-sdcard.img.home" label="userdata"/>
+  <program filename="gpt_main0.bin" label="PrimaryGPT"/>
+</data>
+`,
+			want: noUser,
+		},
+		{
+			name: "without userdata",
+			in:   noUser,
+			want: noUser,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := paths.New(t.TempDir())
+			src, dst := dir.Join("rawprogram0.xml"), dir.Join("rawprogram0.nouser.xml")
+			require.NoError(t, src.WriteFile([]byte(tt.in)))
+
+			require.NoError(t, createNoUserProgram(src, dst))
+
+			got, err := dst.ReadFile()
+			require.NoError(t, err)
+			require.Equal(t, tt.want, string(got))
+		})
+	}
+}
 
 func TestAppendBoardSerial(t *testing.T) {
 	base := []string{"qdl", "--storage", "emmc"}

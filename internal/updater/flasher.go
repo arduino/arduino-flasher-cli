@@ -6,6 +6,7 @@
 package updater
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -164,13 +165,22 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 		}
 
 		if preserveUser {
-			if errT := checkUserPartitionPreservation(boardGPT); errT == nil && flashDir.Join("rawprogram0.nouser.xml").Exist() {
+			if errT := checkUserPartitionPreservation(boardGPT); errT == nil {
 				rawProgram = "rawprogram0.nouser.xml"
 
 				rootBoardSize := boardGPT.RootPartition.SizeInBytes()
 				imageTable, err := ParseGptTable(flashDir.Join("gpt_main0.bin"))
 				if err != nil {
 					return err
+				}
+				if err := checkUserPartitionPreservation(imageTable); err != nil {
+					return fmt.Errorf("it will not be possible to preserve the data: %w", err)
+				}
+				if !flashDir.Join(rawProgram).Exist() {
+					// New images don't ship it.
+					if err := createNoUserProgram(flashDir.Join("rawprogram0.xml"), flashDir.Join(rawProgram)); err != nil {
+						return err
+					}
 				}
 				rootXmlSize := imageTable.RootPartition.SizeInBytes()
 				if rootBoardSize != rootXmlSize {
@@ -376,6 +386,40 @@ func checkUserPartitionPreservation(gpt GptTable) error {
 		return fmt.Errorf("the current Debian image (R0) does not support user partition preservation")
 	}
 	return nil
+}
+
+// createNoUserProgram copies src to dst without the userdata program entry.
+func createNoUserProgram(src, dst *paths.Path) (err error) {
+	in, err := src.Open()
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := dst.Create()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = out.Close()
+		if err != nil {
+			_ = dst.Remove()
+		}
+	}()
+
+	scanner := bufio.NewScanner(in)
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.Contains(line, `label="`+userdataPartitionName+`"`) {
+			continue
+		}
+		if _, err := fmt.Fprintln(out, line); err != nil {
+			return err
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	return out.Close()
 }
 
 func getBoardSize(gpt GptTable) uint64 {
