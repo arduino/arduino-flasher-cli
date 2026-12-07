@@ -39,8 +39,7 @@ type FlasherClient interface {
 	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
 	// Starts the flashing process
 	Flash(ctx context.Context, in *FlashRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[FlashResponse], error)
-	// Returns the available space for a given filesystem path
-	// located on the arduino-flasher-cli storage device.
+	// Returns the available space on the disk of the image store.
 	GetAvailableFreeSpace(ctx context.Context, in *GetAvailableFreeSpaceRequest, opts ...grpc.CallOption) (*GetAvailableFreeSpaceResponse, error)
 }
 
@@ -101,8 +100,7 @@ type FlasherServer interface {
 	List(context.Context, *ListRequest) (*ListResponse, error)
 	// Starts the flashing process
 	Flash(*FlashRequest, grpc.ServerStreamingServer[FlashResponse]) error
-	// Returns the available space for a given filesystem path
-	// located on the arduino-flasher-cli storage device.
+	// Returns the available space on the disk of the image store.
 	GetAvailableFreeSpace(context.Context, *GetAvailableFreeSpaceRequest) (*GetAvailableFreeSpaceResponse, error)
 	mustEmbedUnimplementedFlasherServer()
 }
