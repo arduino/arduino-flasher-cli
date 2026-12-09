@@ -9,10 +9,13 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/arduino/go-paths-helper"
@@ -164,13 +167,22 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 		}
 
 		if preserveUser {
-			if errT := checkUserPartitionPreservation(boardGPT); errT == nil && flashDir.Join("rawprogram0.nouser.xml").Exist() {
+			if errT := checkUserPartitionPreservation(boardGPT); errT == nil {
 				rawProgram = "rawprogram0.nouser.xml"
 
 				rootBoardSize := boardGPT.RootPartition.SizeInBytes()
 				imageTable, err := ParseGptTable(flashDir.Join("gpt_main0.bin"))
 				if err != nil {
 					return err
+				}
+				if err := checkUserPartitionPreservation(imageTable); err != nil {
+					return fmt.Errorf("it will not be possible to preserve the data: %w", err)
+				}
+				if !flashDir.Join(rawProgram).Exist() {
+					// New images don't ship it.
+					if err := createNoUserProgram(flashDir.Join("rawprogram0.xml"), flashDir.Join(rawProgram)); err != nil {
+						return err
+					}
 				}
 				rootXmlSize := imageTable.RootPartition.SizeInBytes()
 				if rootBoardSize != rootXmlSize {
@@ -376,6 +388,41 @@ func checkUserPartitionPreservation(gpt GptTable) error {
 		return fmt.Errorf("the current Debian image (R0) does not support user partition preservation")
 	}
 	return nil
+}
+
+// createNoUserProgram copies src to dst without the userdata program entry.
+func createNoUserProgram(src, dst *paths.Path) error {
+	data, err := src.ReadFile()
+	if err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	enc := xml.NewEncoder(&out)
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if el, ok := tok.(xml.StartElement); ok && el.Name.Local == "program" && slices.ContainsFunc(el.Attr, func(a xml.Attr) bool {
+			return a.Name.Local == "label" && a.Value == userdataPartitionName
+		}) {
+			if err := dec.Skip(); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := enc.EncodeToken(tok); err != nil {
+			return err
+		}
+	}
+	if err := enc.Close(); err != nil {
+		return err
+	}
+	return dst.WriteFile(out.Bytes())
 }
 
 func getBoardSize(gpt GptTable) uint64 {
