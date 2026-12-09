@@ -6,14 +6,16 @@
 package updater
 
 import (
-	"bufio"
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/arduino/go-paths-helper"
@@ -389,37 +391,38 @@ func checkUserPartitionPreservation(gpt GptTable) error {
 }
 
 // createNoUserProgram copies src to dst without the userdata program entry.
-func createNoUserProgram(src, dst *paths.Path) (err error) {
-	in, err := src.Open()
+func createNoUserProgram(src, dst *paths.Path) error {
+	data, err := src.ReadFile()
 	if err != nil {
 		return err
 	}
-	defer in.Close()
-	out, err := dst.Create()
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = out.Close()
-		if err != nil {
-			_ = dst.Remove()
+	var out bytes.Buffer
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	enc := xml.NewEncoder(&out)
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
 		}
-	}()
-
-	scanner := bufio.NewScanner(in)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.Contains(line, `label="`+userdataPartitionName+`"`) {
+		if err != nil {
+			return err
+		}
+		if el, ok := tok.(xml.StartElement); ok && el.Name.Local == "program" && slices.ContainsFunc(el.Attr, func(a xml.Attr) bool {
+			return a.Name.Local == "label" && a.Value == userdataPartitionName
+		}) {
+			if err := dec.Skip(); err != nil {
+				return err
+			}
 			continue
 		}
-		if _, err := fmt.Fprintln(out, line); err != nil {
+		if err := enc.EncodeToken(tok); err != nil {
 			return err
 		}
 	}
-	if err := scanner.Err(); err != nil {
+	if err := enc.Close(); err != nil {
 		return err
 	}
-	return out.Close()
+	return dst.WriteFile(out.Bytes())
 }
 
 func getBoardSize(gpt GptTable) uint64 {

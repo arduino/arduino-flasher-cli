@@ -6,6 +6,7 @@
 package updater
 
 import (
+	"encoding/xml"
 	"slices"
 	"testing"
 
@@ -14,16 +15,10 @@ import (
 )
 
 func TestCreateNoUserProgram(t *testing.T) {
-	noUser := `<?xml version="1.0" ?>
-<data>
-  <program filename="../disk-sdcard.img.root" label="rootfs"/>
-  <program filename="gpt_main0.bin" label="PrimaryGPT"/>
-</data>
-`
 	tests := []struct {
 		name string
 		in   string
-		want string
+		want []string
 	}{
 		{
 			name: "with userdata",
@@ -34,12 +29,17 @@ func TestCreateNoUserProgram(t *testing.T) {
   <program filename="gpt_main0.bin" label="PrimaryGPT"/>
 </data>
 `,
-			want: noUser,
+			want: []string{"rootfs", "PrimaryGPT"},
+		},
+		{
+			name: "single line",
+			in:   `<data><program label="rootfs"/><program label='userdata'></program><program label="PrimaryGPT"/></data>`,
+			want: []string{"rootfs", "PrimaryGPT"},
 		},
 		{
 			name: "without userdata",
-			in:   noUser,
-			want: noUser,
+			in:   `<data><program label="rootfs"/><program label="PrimaryGPT"/></data>`,
+			want: []string{"rootfs", "PrimaryGPT"},
 		},
 	}
 	for _, tt := range tests {
@@ -52,7 +52,17 @@ func TestCreateNoUserProgram(t *testing.T) {
 
 			got, err := dst.ReadFile()
 			require.NoError(t, err)
-			require.Equal(t, tt.want, string(got))
+			var data struct {
+				Programs []struct {
+					Label string `xml:"label,attr"`
+				} `xml:"program"`
+			}
+			require.NoError(t, xml.Unmarshal(got, &data))
+			labels := make([]string, 0, len(data.Programs))
+			for _, p := range data.Programs {
+				labels = append(labels, p.Label)
+			}
+			require.Equal(t, tt.want, labels)
 		})
 	}
 }
