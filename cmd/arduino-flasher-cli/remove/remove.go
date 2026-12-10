@@ -6,9 +6,10 @@
 package remove
 
 import (
-	"cmp"
 	"errors"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -22,16 +23,17 @@ import (
 // NewRemoveCmd creates the command that removes stored images from the image store.
 func NewRemoveCmd() *cobra.Command {
 	var osStr, version string
-	var all bool
+	var all, forceYes bool
 	cmd := &cobra.Command{
 		Use:   "remove [board]",
 		Short: "Remove stored images from the image store",
-		Long: `Remove a stored image from the image store, or all of them with --all.
+		Long: `Remove the stored images of a board, or all of them with --all.
 
-The image is selected as in download: the most recent one unless a --version is
-specified, and --os selects the distribution.
+--os and --version keep only the images that match, as list shows them. Before
+it removes more than one image, remove asks for confirmation.
 `,
 		Example: " " + os.Args[0] + " remove unoq\n" +
+			" " + os.Args[0] + " remove unoq --os debian\n" +
 			" " + os.Args[0] + " remove unoq --version 20250915-173\n" +
 			" " + os.Args[0] + " remove --all\n",
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -45,12 +47,12 @@ specified, and --os selects the distribution.
 			if err != nil {
 				feedback.Fatal(i18n.Tr("error opening the image store: %v", err), feedback.ErrGeneric)
 			}
-			names := []string{}
-			if all {
-				if names, err = imageStore.Stored(); err != nil {
-					feedback.Fatal(err.Error(), feedback.ErrGeneric)
-				}
-			} else {
+			stored, err := imageStore.Stored()
+			if err != nil {
+				feedback.Fatal(err.Error(), feedback.ErrGeneric)
+			}
+			names := stored
+			if !all {
 				board, ok := registry.BoardByID(args[0])
 				if !ok {
 					feedback.Fatal(i18n.Tr("%s is not a board, use one of: %s", args[0], strings.Join(registry.BoardIDs(), ", ")), feedback.ErrBadArgument)
@@ -59,11 +61,23 @@ specified, and --os selects the distribution.
 				if err != nil {
 					feedback.Warning(err.Error())
 				}
-				rel, err := releases.Resolve(cmp.Or(osStr, board.DefaultOs), board.ID, version)
-				if err != nil {
-					feedback.Fatal(i18n.Tr("error looking up the image: %v", err), feedback.ErrBadArgument)
+				names = []string{}
+				for _, r := range releases.Filter(osStr, board.ID) {
+					if (version == "" || r.Version == version) && slices.Contains(stored, r.FileName) {
+						names = append(names, r.FileName)
+					}
 				}
-				names = append(names, rel.FileName)
+			}
+			if len(names) > 1 && !forceYes {
+				feedback.Printf("%s\n  %s\n", i18n.Tr("These stored images will be removed:"), strings.Join(names, "\n  "))
+				feedback.Print(i18n.Tr("Do you want to remove %d images? (yes/no)", len(names)))
+				var yesInput string
+				if _, err := fmt.Scanf("%s\n", &yesInput); err != nil {
+					feedback.Fatal(err.Error(), feedback.ErrBadArgument)
+				}
+				if yes := strings.ToLower(yesInput); yes != "yes" && yes != "y" {
+					return
+				}
 			}
 			for _, name := range names {
 				if err := imageStore.Remove(name); err != nil {
@@ -73,9 +87,10 @@ specified, and --os selects the distribution.
 			feedback.PrintResult(removeResult{Removed: names})
 		},
 	}
-	cmd.Flags().StringVarP(&version, "version", "v", "", "Version of the image to remove. Leave empty for latest")
-	cmd.Flags().StringVar(&osStr, "os", "", "Distribution of the image, if more than one is available")
+	cmd.Flags().StringVarP(&version, "version", "v", "", "Remove only the image with this version")
+	cmd.Flags().StringVar(&osStr, "os", "", "Remove only the images of this distribution")
 	cmd.Flags().BoolVarP(&all, "all", "a", false, "Remove all stored images")
+	cmd.Flags().BoolVarP(&forceYes, "yes", "y", false, "Remove more than one image without asking")
 	return cmd
 }
 
