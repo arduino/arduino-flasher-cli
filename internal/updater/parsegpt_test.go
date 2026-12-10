@@ -32,13 +32,13 @@ func TestParseGptTable(t *testing.T) {
 	}, gptTable.UserPartition)
 }
 
-func TestParseGptTableResizeRoot(t *testing.T) {
+func TestParseGptTableMoveUserdata(t *testing.T) {
 	gptTable, err := ParseGptTable(paths.New("testdata/gpt_main0.bin"))
 	require.NoError(t, err)
 
 	newGptFile := paths.New(t.TempDir()).Join("gpt_main0.bin")
 
-	_, err = gptTable.ResizeRoot(newGptFile, 3*GiB)
+	_, err = gptTable.MoveUserdata(newGptFile, 2033984+(3*GiB)/512)
 	require.NoError(t, err)
 
 	gptTable, err = ParseGptTable(newGptFile)
@@ -65,7 +65,7 @@ func TestMoveUserdata(t *testing.T) {
 	err := paths.New("testdata/rawprogram0.xml").CopyTo(rawProgramFile)
 	require.NoError(t, err)
 
-	resizedFileName, _, err := MoveUserdata(rawProgramFile, 3*GiB)
+	resizedFileName, _, err := MoveUserdata(rawProgramFile, 2033984+(3*GiB)/512)
 	require.NoError(t, err)
 
 	resizedFile := tmpDir.Join(resizedFileName)
