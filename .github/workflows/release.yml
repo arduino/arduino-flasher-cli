@@ -23,9 +23,10 @@ jobs:
           - runon: windows-2025
             os: windows
             arch: amd64
+          - runon: windows-2025
+            os: windows
+            arch: arm64
     runs-on: ${{ matrix.runon }}
-    outputs:
-      release: ${{ steps.set-version.outputs.RELEASE_NAME }}
     defaults:
       run:
         shell: bash
@@ -38,12 +39,6 @@ jobs:
           echo "RELEASE_NAME=${{ env.PROJECT_NAME }}-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}" >> $GITHUB_ENV
         env:
           GITHUB_REF: ${{ github.ref }}
-
-      - name: Set Windows version
-        id: set-version
-        run: |
-          echo "RELEASE_NAME=${{ env.RELEASE_NAME }}" >> $GITHUB_OUTPUT
-        if: matrix.os == 'windows'
 
       - name: Checkout
         uses: actions/checkout@v6
@@ -90,13 +85,15 @@ jobs:
   sign-windows-executable:
     runs-on: windows-sign-qualcomm
     needs: build
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
 
     defaults:
       run:
         shell: bash
 
     env:
-      RELEASE_NAME: ${{ needs.build.outputs.release }}
       INSTALLER_CERT_WINDOWS_CER: "/tmp/cert.cer"
       # We are hardcoding the path for signtool because is not present on the windows PATH env var by default.
       # Keep in mind that this path could change when upgrading to a new runner version
@@ -104,10 +101,16 @@ jobs:
       SEVENZ_PATH: "C:/ProgramData/chocolatey/tools/7z.exe"
 
     steps:
+      - name: Set release name
+        run: |
+          VERSION=${GITHUB_REF##*/}
+          VERSION=${VERSION#v}
+          echo "RELEASE_NAME=${{ env.PROJECT_NAME }}-${VERSION}-windows-${{ matrix.arch }}" >> $GITHUB_ENV
+
       - name: Download artifacts
         uses: actions/download-artifact@v5
         with:
-          name: ${{ env.PROJECT_NAME }}-windows-amd64
+          name: ${{ env.PROJECT_NAME }}-windows-${{ matrix.arch }}
 
       - name: Save Win signing certificate to file
         run: echo "${{ secrets.INSTALLER_CERT_WINDOWS_CER_Q }}" | base64 --decode > ${{ env.INSTALLER_CERT_WINDOWS_CER}}
@@ -132,7 +135,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.PROJECT_NAME }}-windows-amd64
+          name: ${{ env.PROJECT_NAME }}-windows-${{ matrix.arch }}
           path: ${{ env.RELEASE_NAME }}.zip
           if-no-files-found: error
           overwrite: true
