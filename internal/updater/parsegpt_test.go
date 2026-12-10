@@ -6,6 +6,7 @@
 package updater
 
 import (
+	"os"
 	"testing"
 
 	"github.com/arduino/go-paths-helper"
@@ -61,14 +62,19 @@ func TestParseGptTableMoveUserdata(t *testing.T) {
 
 func TestMoveUserdata(t *testing.T) {
 	tmpDir := paths.New(t.TempDir())
-	rawProgramFile := tmpDir.Join("rawprogram0.xml")
+	flashDir := tmpDir.Join("flash")
+	require.NoError(t, flashDir.MkdirAll())
+	rawProgramFile := flashDir.Join("rawprogram0.xml")
 	err := paths.New("testdata/rawprogram0.xml").CopyTo(rawProgramFile)
 	require.NoError(t, err)
+	rootImage := tmpDir.Join("disk-sdcard.img.root")
+	require.NoError(t, rootImage.WriteFile(nil))
+	require.NoError(t, os.Truncate(rootImage.String(), int64(2*GiB)))
 
-	resizedFileName, _, err := MoveUserdata(rawProgramFile, 2033984+(3*GiB)/512)
+	resizedFileName, _, err := MoveUserdata(rawProgramFile, 2033984, 2033984+(3*GiB)/512)
 	require.NoError(t, err)
 
-	resizedFile := tmpDir.Join(resizedFileName)
+	resizedFile := flashDir.Join(resizedFileName)
 	require.FileExists(t, resizedFile.String())
 	got, err := resizedFile.ReadFile()
 	require.NoError(t, err)
@@ -77,4 +83,8 @@ func TestMoveUserdata(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, string(want), string(got))
+
+	require.NoError(t, os.Truncate(rootImage.String(), int64(3*GiB)+1))
+	_, _, err = MoveUserdata(rawProgramFile, 2033984, 2033984+(3*GiB)/512)
+	require.ErrorContains(t, err, "does not fit before the user partition")
 }

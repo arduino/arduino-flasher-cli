@@ -170,7 +170,6 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 			if errT := checkUserPartitionPreservation(boardGPT); errT == nil {
 				rawProgram = "rawprogram0.nouser.xml"
 
-				rootBoardSize := boardGPT.RootPartition.SizeInBytes()
 				imageTable, err := ParseGptTable(flashDir.Join("gpt_main0.bin"))
 				if err != nil {
 					return err
@@ -184,9 +183,9 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 						return err
 					}
 				}
-				rootXmlSize := imageTable.RootPartition.SizeInBytes()
-				if rootBoardSize != rootXmlSize {
-					userdataStart := imageTable.RootPartition.FirstLBA + rootBoardSize/512
+				// The user data stays where it is on the board, and root takes the space before it.
+				userdataStart := boardGPT.UserPartition.FirstLBA
+				if userdataStart != imageTable.UserPartition.FirstLBA {
 					binCleanup, err := imageTable.MoveUserdata(flashDir.Join("gpt_main0_resized.bin"), userdataStart)
 					if err != nil {
 						return fmt.Errorf("could not move userdata partition in GPT table: %w", err)
@@ -194,7 +193,7 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 					defer binCleanup()
 
 					rawProgramFile := flashDir.Join(rawProgram)
-					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, userdataStart)
+					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, imageTable.RootPartition.FirstLBA, userdataStart)
 					if err != nil {
 						return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 					}
@@ -243,7 +242,7 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 			defer binCleanup()
 
 			rawProgramFile := flashDir.Join(rawProgram)
-			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, userdataStart)
+			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, table.RootPartition.FirstLBA, userdataStart)
 			if err != nil {
 				return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 			}

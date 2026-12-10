@@ -138,8 +138,9 @@ func (e PartitionEntry) SizeInBytes() uint64 {
 var startSectorRegex = regexp.MustCompile(`start_sector="(\d+)"`)
 var startByteHexRegex = regexp.MustCompile(`start_byte_hex="0x[0-9a-fA-F]+"`)
 
-// MoveUserdata starts userdata at userdataStart.
-func MoveUserdata(rawProgramFile *paths.Path, userdataStart uint64) (string, func(), error) {
+// MoveUserdata starts userdata at userdataStart. It fails if the root image, written at rootStart,
+// does not end before userdataStart.
+func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64) (string, func(), error) {
 	f, err := rawProgramFile.Open()
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to open rawprogram0.xml file: %v", err)
@@ -150,6 +151,17 @@ func MoveUserdata(rawProgramFile *paths.Path, userdataStart uint64) (string, fun
 	newFileContent := make([]byte, 0, 1024)
 	for scanner.Scan() {
 		line := scanner.Text()
+		if strings.Contains(line, rootfsPartitionName) {
+			if match := regexp.MustCompile(`filename="([^"]+)"`).FindStringSubmatch(line); len(match) > 1 {
+				info, err := rawProgramFile.Parent().Join(match[1]).Stat()
+				if err != nil {
+					return "", nil, err
+				}
+				if rootStart*512+uint64(info.Size()) > userdataStart*512 {
+					return "", nil, fmt.Errorf("the root image %s does not fit before the user partition", match[1])
+				}
+			}
+		}
 		if strings.Contains(line, userdataPartitionName) {
 			line = startSectorRegex.ReplaceAllString(line, fmt.Sprintf(`start_sector="%d"`, userdataStart))
 			newSizeHex := fmt.Sprintf("0x%x", userdataStart*512)
