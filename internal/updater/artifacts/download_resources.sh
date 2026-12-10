@@ -10,7 +10,7 @@ set -e
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 REPO="arduino/qdl-packing"
-TAG="v2.4-26"
+TAG="v2.9.1-41"
 
 # Work with paths relative to this script's directory: on Windows an absolute
 # path contains a drive letter (e.g. D:\a\...) and tar interprets everything
@@ -30,10 +30,10 @@ mkdir -p resources_linux_arm64
 gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Linux_ARM64.tar.gz" --dir resources_linux_arm64
 tar -xzf resources_linux_arm64/qdl_*_Linux_ARM64.tar.gz -C resources_linux_arm64 qdl
 
-# Download and extract Windows 32-bit
+# Download and extract Windows 64-bit
 mkdir -p resources_windows_amd64
-gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Windows_32bit.tar.gz" --dir resources_windows_amd64
-tar -xzf resources_windows_amd64/qdl_*_Windows_32bit.tar.gz -C resources_windows_amd64 qdl.exe
+gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Windows_64bit.tar.gz" --dir resources_windows_amd64
+tar -xzf resources_windows_amd64/qdl_*_Windows_64bit.tar.gz -C resources_windows_amd64 qdl.exe
 
 # Download and extract macOS 64-bit
 mkdir -p resources_darwin_amd64
