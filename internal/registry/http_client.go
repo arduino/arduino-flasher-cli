@@ -256,6 +256,8 @@ func load(file string) (Releases, error) {
 // download stores the remote index u in file. It removes the file when the
 // index is not published, and keeps it when the content is not JSON.
 func (c *Client) download(ctx context.Context, u *url.URL, file string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	if err != nil {
 		return err
