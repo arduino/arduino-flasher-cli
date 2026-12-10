@@ -355,7 +355,9 @@ func readBoardGPTTable(ctx context.Context, qdlPath, flashDir *paths.Path, seria
 	if err != nil {
 		return GptTable{}, err
 	}
-	args, err := appendBoardSerial([]string{qdlPath.String(), "--storage", "emmc", "prog_firehose_ddr.elf", readXMLPath.String()}, serialStr)
+
+	// Do not reset the board after reading the GPT, so that the next (flash command) can run immediately.
+	args, err := appendBoardSerial([]string{qdlPath.String(), "--skip-reset", "--storage", "emmc", "prog_firehose_ddr.elf", readXMLPath.String()}, serialStr)
 	if err != nil {
 		return GptTable{}, err
 	}

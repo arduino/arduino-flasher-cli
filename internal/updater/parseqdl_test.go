@@ -45,6 +45,20 @@ func TestParseQdlLogLine(t *testing.T) {
 			},
 		},
 		{
+			line: `flashed "rootfs" successfully (9.1 GiB, 28.1 MiB/s)`,
+			want: QDLLogLine{
+				Op:  Flashed,
+				Log: `flashed "rootfs" successfully (9.1 GiB, 28.1 MiB/s)`,
+			},
+		},
+		{
+			line: "flashed 38 partitions (9.6 GiB written in 5 min 54 s, 27.9 MiB/s), applied 13 patches",
+			want: QDLLogLine{
+				Op:  Unknown,
+				Log: "flashed 38 partitions (9.6 GiB written in 5 min 54 s, 27.9 MiB/s), applied 13 patches",
+			},
+		},
+		{
 
 			line: "13 patches applied",
 			want: QDLLogLine{
