@@ -18,11 +18,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/arduino/go-paths-helper"
+	"github.com/gosimple/slug"
 	"github.com/shirou/gopsutil/v4/disk"
 	"go.bug.st/downloader/v3"
 	"go.bug.st/f"
@@ -34,33 +36,65 @@ import (
 type Client struct {
 	httpClient *http.Client
 	headers    map[string]string
+	// indexDir stores a copy of each remote index.
+	indexDir string
 }
 
 // NewClient returns a client for the published indexes, and for any the
-// environment adds.
+// environment adds. It stores the indexes in the user config directory.
 func NewClient() *Client {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
 	return &Client{
 		httpClient: http.DefaultClient,
 		headers:    additionalHeaders(),
+		indexDir:   filepath.Join(dir, "arduino-flasher-cli", "indexes"),
 	}
 }
 
-// Fetch reads every index, newest release first. It is the only call that hits
-// the network.
+// Fetch reads every stored index, newest release first. It downloads an index
+// again when the stored copy is older than one hour.
 //
 // One index failing does not hide the rest: its error is returned alongside the
 // releases that could be read, so a caller should look at the releases first and
 // treat the error as a warning. No releases and no error means nothing is
 // published yet.
 func (c *Client) Fetch(ctx context.Context) (Releases, error) {
+	return c.fetch(ctx, time.Hour)
+}
+
+// Update downloads every index, then reads them as Fetch does.
+func (c *Client) Update(ctx context.Context) (Releases, error) {
+	return c.fetch(ctx, 0)
+}
+
+func (c *Client) fetch(ctx context.Context, maxAge time.Duration) (Releases, error) {
 	var res Releases
 	var errs []error
 	for _, index := range indexURLs() {
-		releases, err := c.load(ctx, index)
-		if errors.Is(err, errNotPublished) {
-			continue
+		file := filepath.Join(c.indexDir, slug.Make(index.Host+index.Path)+".json")
+		var downloadErr error
+		if info, err := os.Stat(file); err != nil || time.Since(info.ModTime()) >= maxAge {
+			if downloadErr = c.download(ctx, index, file); errors.Is(downloadErr, errNotPublished) {
+				continue
+			}
 		}
-		if err != nil {
+		releases, err := load(file)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			// A broken copy is downloaded again on the next run.
+			_ = os.Remove(file)
+		}
+		switch {
+		case err == nil && downloadErr != nil:
+			errs = append(errs, fmt.Errorf("could not update the image index at %s, using the stored copy: %w", index, downloadErr))
+		case downloadErr != nil:
+			errs = append(errs, fmt.Errorf("could not read the image index at %s: %w", index, downloadErr))
+			continue
+		case errors.Is(err, os.ErrNotExist):
+			continue
+		case err != nil:
 			// Added here so load has only to say what went wrong.
 			errs = append(errs, fmt.Errorf("could not read the image index at %s: %w", index, err))
 			continue
@@ -205,33 +239,54 @@ func (c *Client) addHeaders(req *http.Request) {
 	}
 }
 
-// load fetches and decodes a single index. What one holds is [index]; what it
+// load decodes a single stored index. What one holds is [index]; what it
 // becomes is [index.parse].
-func (c *Client) load(ctx context.Context, u *url.URL) (Releases, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
+func load(file string) (Releases, error) {
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
+	}
+	var idx index
+	if err := json.Unmarshal(data, &idx); err != nil {
+		return nil, fmt.Errorf("invalid JSON: %w", err)
+	}
+	return idx.parse(), nil
+}
+
+// download stores the remote index u in file. It removes the file when the
+// index is not published, and keeps it when the content is not JSON.
+func (c *Client) download(ctx context.Context, u *url.URL, file string) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
+	if err != nil {
+		return err
 	}
 	c.addHeaders(req)
 	// #nosec G107 -- the index URL is a constant, not user input
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
 		// Nothing there, as opposed to the server being unreachable.
-		return nil, errNotPublished
+		_ = os.Remove(file)
+		return errNotPublished
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status %s", resp.Status)
+		return fmt.Errorf("unexpected status %s", resp.Status)
 	}
 
-	var idx index
-	if err := json.NewDecoder(resp.Body).Decode(&idx); err != nil {
-		return nil, fmt.Errorf("invalid JSON: %w", err)
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
 	}
-	return idx.parse(), nil
+	if !json.Valid(data) {
+		return errors.New("invalid JSON")
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		return err
+	}
+	return os.WriteFile(file, data, 0o600)
 }
 
 type downloadCallback func(current, total int64)

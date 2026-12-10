@@ -29,9 +29,8 @@ type Release struct {
 	Latest bool
 }
 
-// Releases is a snapshot of every index, newest release first. Nothing is
-// cached, so a snapshot is a round trip to every index: fetch it once with
-// [Client.Fetch] and filter it as many times as needed.
+// Releases is a snapshot of every index, newest release first. Fetch it once
+// with [Client.Fetch] and filter it as many times as needed.
 type Releases []Release
 
 // Filter keeps the releases of one distribution and board. An empty os or board
