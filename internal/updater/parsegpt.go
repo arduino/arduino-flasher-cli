@@ -137,6 +137,7 @@ func (e PartitionEntry) SizeInBytes() uint64 {
 
 var startSectorRegex = regexp.MustCompile(`start_sector="(\d+)"`)
 var startByteHexRegex = regexp.MustCompile(`start_byte_hex="0x[0-9a-fA-F]+"`)
+var filenameRegex = regexp.MustCompile(`filename="([^"]+)"`)
 
 // MoveUserdata starts userdata at userdataStart. It fails if the root image, written at rootStart,
 // does not end before userdataStart.
@@ -152,7 +153,7 @@ func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64) (
 	for scanner.Scan() {
 		line := scanner.Text()
 		if strings.Contains(line, rootfsPartitionName) {
-			if match := regexp.MustCompile(`filename="([^"]+)"`).FindStringSubmatch(line); len(match) > 1 {
+			if match := filenameRegex.FindStringSubmatch(line); len(match) > 1 {
 				info, err := rawProgramFile.Parent().Join(match[1]).Stat()
 				if err != nil {
 					return "", nil, err
