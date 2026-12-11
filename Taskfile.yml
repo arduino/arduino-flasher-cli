@@ -84,12 +84,6 @@ tasks:
   build:artifacts:
     desc: Prepare the arduino-flasher-cli artifacts
     internal: true
-    status:
-      - test -f ./internal/updater/artifacts/resources_darwin_amd64/qdl
-      - test -f ./internal/updater/artifacts/resources_darwin_arm64/qdl
-      - test -f ./internal/updater/artifacts/resources_linux_amd64/qdl
-      - test -f ./internal/updater/artifacts/resources_linux_arm64/qdl
-      - test -f ./internal/updater/artifacts/resources_windows_amd64/qdl.exe
     cmd: sh ./internal/updater/artifacts/download_resources.sh
 
   clean:
