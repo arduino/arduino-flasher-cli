@@ -170,7 +170,6 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 			if errT := checkUserPartitionPreservation(boardGPT); errT == nil {
 				rawProgram = "rawprogram0.nouser.xml"
 
-				rootBoardSize := boardGPT.RootPartition.SizeInBytes()
 				imageTable, err := ParseGptTable(flashDir.Join("gpt_main0.bin"))
 				if err != nil {
 					return err
@@ -184,16 +183,17 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 						return err
 					}
 				}
-				rootXmlSize := imageTable.RootPartition.SizeInBytes()
-				if rootBoardSize != rootXmlSize {
-					binCleanup, err := imageTable.ResizeRoot(flashDir.Join("gpt_main0_resized.bin"), rootBoardSize)
+				// The user data stays where it is on the board, and root takes the space before it.
+				userdataStart := boardGPT.UserPartition.FirstLBA
+				if userdataStart != imageTable.UserPartition.FirstLBA {
+					binCleanup, err := imageTable.MoveUserdata(flashDir.Join("gpt_main0_resized.bin"), userdataStart)
 					if err != nil {
-						return fmt.Errorf("could not resize root partition in GPT table: %w", err)
+						return fmt.Errorf("could not move userdata partition in GPT table: %w", err)
 					}
 					defer binCleanup()
 
 					rawProgramFile := flashDir.Join(rawProgram)
-					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, rootBoardSize)
+					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, imageTable.RootPartition.FirstLBA, userdataStart)
 					if err != nil {
 						return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 					}
@@ -234,14 +234,15 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 				return fmt.Errorf("could not parse GPT table: %w", err)
 			}
 
-			binCleanup, err := table.ResizeRoot(flashDir.Join("gpt_main0_resized.bin"), rootSize)
+			userdataStart := table.RootPartition.FirstLBA + rootSize/512
+			binCleanup, err := table.MoveUserdata(flashDir.Join("gpt_main0_resized.bin"), userdataStart)
 			if err != nil {
-				return fmt.Errorf("could not resize root partition in GPT table: %w", err)
+				return fmt.Errorf("could not move userdata partition in GPT table: %w", err)
 			}
 			defer binCleanup()
 
 			rawProgramFile := flashDir.Join(rawProgram)
-			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, rootSize)
+			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, table.RootPartition.FirstLBA, userdataStart)
 			if err != nil {
 				return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 			}

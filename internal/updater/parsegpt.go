@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/arduino/go-paths-helper"
@@ -117,15 +116,17 @@ func ParseGptTable(gptFile *paths.Path) (GptTable, error) {
 
 }
 
-func (t GptTable) ResizeRoot(gptResizedFile *paths.Path, size uint64) (func(), error) {
+// MoveUserdata starts userdata at userdataStart and ends root right before it.
+func (t GptTable) MoveUserdata(gptResizedFile *paths.Path, userdataStart uint64) (func(), error) {
+	if userdataStart <= t.RootPartition.FirstLBA {
+		return nil, fmt.Errorf("userdata cannot start at sector %d, before the root partition", userdataStart)
+	}
 	newBuff := make([]byte, len(t.raw))
 	copy(newBuff, t.raw)
 
-	newSize := size / 512
-	rootLastLBA := t.RootPartition.FirstLBA + newSize - 1
-	binary.LittleEndian.PutUint64(newBuff[t.RootPartition.PosLastLBA:], rootLastLBA)
-	binary.LittleEndian.PutUint64(newBuff[t.UserPartition.PosFistLBA:], rootLastLBA+1)
-	binary.LittleEndian.PutUint64(newBuff[t.UserPartition.PosLastLBA:], rootLastLBA)
+	binary.LittleEndian.PutUint64(newBuff[t.RootPartition.PosLastLBA:], userdataStart-1)
+	binary.LittleEndian.PutUint64(newBuff[t.UserPartition.PosFistLBA:], userdataStart)
+	binary.LittleEndian.PutUint64(newBuff[t.UserPartition.PosLastLBA:], userdataStart-1)
 
 	return func() { _ = gptResizedFile.Remove() }, gptResizedFile.WriteFile(newBuff)
 }
@@ -136,37 +137,35 @@ func (e PartitionEntry) SizeInBytes() uint64 {
 
 var startSectorRegex = regexp.MustCompile(`start_sector="(\d+)"`)
 var startByteHexRegex = regexp.MustCompile(`start_byte_hex="0x[0-9a-fA-F]+"`)
-var numPartitionsSectorsRegex = regexp.MustCompile(`num_partition_sectors="\d+"`)
-var sizeInKbRegex = regexp.MustCompile(`size_in_KB="\d+.\d"`)
+var filenameRegex = regexp.MustCompile(`filename="([^"]+)"`)
 
-func MoveUserdata(rawProgramFile *paths.Path, size uint64) (string, func(), error) {
+// MoveUserdata starts userdata at userdataStart. It fails if the root image, written at rootStart,
+// does not end before userdataStart.
+func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64) (string, func(), error) {
 	f, err := rawProgramFile.Open()
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to open rawprogram0.xml file: %v", err)
 	}
 	defer f.Close()
 
-	newSize := size / 512
-
 	scanner := bufio.NewScanner(f)
 	newFileContent := make([]byte, 0, 1024)
-	rootfsStartSector := uint64(0)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if strings.Contains(line, rootfsPartitionName) {
-			match := startSectorRegex.FindStringSubmatch(line)
-			if len(match) > 1 {
-				rootfsStartSector, err = strconv.ParseUint(match[1], 10, 64)
+			if match := filenameRegex.FindStringSubmatch(line); len(match) > 1 {
+				info, err := rawProgramFile.Parent().Join(match[1]).Stat()
 				if err != nil {
 					return "", nil, err
 				}
+				if rootStart*512+uint64(info.Size()) > userdataStart*512 { // nolint: gosec
+					return "", nil, fmt.Errorf("the root image %s does not fit before the user partition", match[1])
+				}
 			}
-			line = numPartitionsSectorsRegex.ReplaceAllString(line, fmt.Sprintf(`num_partition_sectors="%d"`, newSize))
-			line = sizeInKbRegex.ReplaceAllString(line, fmt.Sprintf(`size_in_KB="%.1f"`, float64(size)/1024))
 		}
 		if strings.Contains(line, userdataPartitionName) {
-			line = startSectorRegex.ReplaceAllString(line, fmt.Sprintf(`start_sector="%d"`, rootfsStartSector+newSize))
-			newSizeHex := fmt.Sprintf("0x%x", (rootfsStartSector+newSize)*512)
+			line = startSectorRegex.ReplaceAllString(line, fmt.Sprintf(`start_sector="%d"`, userdataStart))
+			newSizeHex := fmt.Sprintf("0x%x", userdataStart*512)
 			line = startByteHexRegex.ReplaceAllString(line, fmt.Sprintf(`start_byte_hex="%s"`, newSizeHex))
 		}
 		if strings.Contains(line, `filename="gpt_main0.bin"`) {
