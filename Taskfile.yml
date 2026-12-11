@@ -4,6 +4,8 @@ vars:
   GOLANGCI_LINT_VERSION: v2.15.0
   GOIMPORTS_VERSION: v0.38.0
   DPRINT_VERSION: 0.50.2
+  # Release of arduino/qdl-packing embedded in the flasher.
+  QDL_TAG: v2.4-26
   VERSION: # if version is not passed we hack the semver by encoding the commit as pre-release
     sh: echo "${VERSION:-0.0.0-$(git rev-parse --short HEAD)}"
 
@@ -85,12 +87,13 @@ tasks:
     desc: Prepare the arduino-flasher-cli artifacts
     internal: true
     status:
+      - test -f ./internal/updater/artifacts/resources_version/{{.QDL_TAG}}
       - test -f ./internal/updater/artifacts/resources_darwin_amd64/qdl
       - test -f ./internal/updater/artifacts/resources_darwin_arm64/qdl
       - test -f ./internal/updater/artifacts/resources_linux_amd64/qdl
       - test -f ./internal/updater/artifacts/resources_linux_arm64/qdl
       - test -f ./internal/updater/artifacts/resources_windows_amd64/qdl.exe
-    cmd: sh ./internal/updater/artifacts/download_resources.sh
+    cmd: sh ./internal/updater/artifacts/download_resources.sh {{.QDL_TAG}}
 
   clean:
     desc: Clean the arduino-flasher-cli artifacts

@@ -10,7 +10,7 @@ set -e
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 REPO="arduino/qdl-packing"
-TAG="v2.4-26"
+TAG="${1:?usage: download_resources.sh <qdl-packing tag>}"
 
 # Work with paths relative to this script's directory: on Windows an absolute
 # path contains a drive letter (e.g. D:\a\...) and tar interprets everything
@@ -47,5 +47,9 @@ tar -xzf resources_darwin_arm64/qdl_*_macOS_arm64.tar.gz -C resources_darwin_arm
 
 # cleanup archive files
 rm -rf resources_*/*.tar.gz
+
+# Record the downloaded tag, which the build checks
+mkdir -p resources_version
+touch "resources_version/$TAG"
 
 echo "All files downloaded, extracted, and organized successfully."

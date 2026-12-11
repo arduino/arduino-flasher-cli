@@ -47,7 +47,7 @@ flasher-cli embeds a statically builded [qdl](https://github.com/linux-msm/qdl) 
 
 1. Make sure the qdl-packing repo has the desired version of qdl (check the release page [here](https://github.com/arduino/qdl-packing/releases)) if not, create a PR to update it.
 
-2. Update the `TAG` variable in script `internal/artifacts/download_resources.sh` to the desired version.
+2. Update the `QDL_TAG` variable in `Taskfile.yml` to the desired version.
 
 3. Test that everything works by running `task clean build` and testing the resulting binary.
 
