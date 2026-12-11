@@ -157,7 +157,7 @@ func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64) (
 				if err != nil {
 					return "", nil, err
 				}
-				if rootStart*512+uint64(info.Size()) > userdataStart*512 {
+				if rootStart*512+uint64(info.Size()) > userdataStart*512 { // nolint: gosec
 					return "", nil, fmt.Errorf("the root image %s does not fit before the user partition", match[1])
 				}
 			}
