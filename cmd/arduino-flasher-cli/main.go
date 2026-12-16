@@ -20,6 +20,7 @@ import (
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/list"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/prune"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/remove"
+	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/updateindex"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/version"
 	"github.com/arduino/arduino-flasher-cli/cmd/feedback"
 	"github.com/arduino/arduino-flasher-cli/cmd/i18n"
@@ -58,6 +59,7 @@ func main() {
 		download.NewDownloadCmd(),
 		remove.NewRemoveCmd(),
 		prune.NewPruneCmd(),
+		updateindex.NewUpdateIndexCmd(),
 		version.NewVersionCmd(Version),
 		daemon.NewDaemonCommand(service.NewFlasherServer()),
 	)
