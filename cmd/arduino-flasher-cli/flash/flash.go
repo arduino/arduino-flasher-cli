@@ -26,6 +26,7 @@ import (
 	"github.com/arduino/arduino-flasher-cli/cmd/feedback"
 	"github.com/arduino/arduino-flasher-cli/cmd/i18n"
 	"github.com/arduino/arduino-flasher-cli/internal/registry"
+	"github.com/arduino/arduino-flasher-cli/internal/store"
 	"github.com/arduino/arduino-flasher-cli/internal/types/serial"
 	"github.com/arduino/arduino-flasher-cli/internal/updater"
 )
@@ -65,12 +66,15 @@ NOTE: On Windows, required drivers are automatically installed with elevated pri
 			" " + os.Args[0] + " flash unoq ./my-image.tar.zst\n" +
 			" " + os.Args[0] + " flash unoq /path/to/debian-image.tar.zst \n" +
 			" " + os.Args[0] + " flash unoq /path/to/arduino-unoq-debian-image-20250915-173 \n" +
-			" " + os.Args[0] + " flash unoq --temp-dir /path/to/custom/tempDir \n" +
+			" " + os.Args[0] + " flash unoq --cache-dir /path/to/other/disk \n" +
 			" " + os.Args[0] + " flash unoq --preserve-user \n" +
 			" " + os.Args[0] + " flash unoq --root-size 12GB \n",
 
 		Args: cobra.MaximumNArgs(2),
 		Run: func(cmd *cobra.Command, args []string) {
+			if tempDir != "" {
+				store.CacheDir = tempDir
+			}
 			checkDriversInstalled()
 			if serialStr != "" {
 				s, err := serial.Parse(serialStr)
@@ -108,18 +112,18 @@ NOTE: On Windows, required drivers are automatically installed with elevated pri
 				}
 			}
 
-			runFlashCommand(cmd.Context(), args[0], imageArg, osStr, version, serialStr, forceYes, preserveUser, tempDir, rootSize, keepImage)
+			runFlashCommand(cmd.Context(), args[0], imageArg, osStr, version, serialStr, forceYes, preserveUser, rootSize, keepImage)
 		},
 	}
 	appCmd.Flags().StringVarP(&version, "version", "v", "", "Version of the image to download. Leave empty for latest")
 	appCmd.Flags().StringVar(&osStr, "os", "", "Distribution to download, if more than one is available")
 	appCmd.Flags().StringVarP(&serialStr, "serial", "s", "", "Serial number of the board as a decimal integer (e.g., 123456789) or a hexadecimal integer (e.g., 0x1A2B3C4D). Digit-only values are treated as decimal; prefix with 0x to force hexadecimal")
 	appCmd.Flags().BoolVarP(&forceYes, "yes", "y", false, "Automatically confirm all prompts")
-	appCmd.Flags().StringVar(&tempDir, "temp-dir", "", "Path to the directory in which the image will be downloaded and extracted, without the image store")
+	appCmd.Flags().StringVar(&tempDir, "temp-dir", "", "Same as --cache-dir")
+	_ = appCmd.Flags().MarkDeprecated("temp-dir", "use --cache-dir")
 	appCmd.Flags().BoolVar(&keepImage, "keep", false, "Keep the image in the image store after a successful flash")
 	appCmd.Flags().BoolVar(&preserveUser, "preserve-user", false, "Preserve user partition")
 	appCmd.Flags().StringVar(&rootSizeStr, "root-size", "", "Size of the root partition (e.g. 10GB). Leave empty for autodetection")
-	appCmd.MarkFlagsMutuallyExclusive("keep", "temp-dir")
 
 	return appCmd
 }
@@ -186,7 +190,7 @@ func rebootRequiredFatal() {
 	feedback.Fatal(i18n.Tr("A system reboot is required to finalize the driver installation. Please reboot your computer and run the flash command again."), feedback.ErrGeneric)
 }
 
-func runFlashCommand(ctx context.Context, boardID, imageArg string, imageOs string, version, serialStr string, forceYes bool, preserveUser bool, tempDir string, rootSize uint64, keepImage bool) {
+func runFlashCommand(ctx context.Context, boardID, imageArg string, imageOs string, version, serialStr string, forceYes bool, preserveUser bool, rootSize uint64, keepImage bool) {
 	boardID, imageArg, version = argparse.LegacyArgs(boardID, imageArg, version)
 
 	board, ok := registry.BoardByID(boardID)
@@ -240,7 +244,6 @@ func runFlashCommand(ctx context.Context, boardID, imageArg string, imageOs stri
 	opts := updater.FlashOptions{
 		Serial:       serialStr,
 		PreserveUser: preserveUser,
-		TempDir:      tempDir,
 		RootSize:     rootSize,
 		Keep:         keepImage,
 	}

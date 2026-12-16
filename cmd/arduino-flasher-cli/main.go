@@ -23,6 +23,7 @@ import (
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/version"
 	"github.com/arduino/arduino-flasher-cli/cmd/feedback"
 	"github.com/arduino/arduino-flasher-cli/cmd/i18n"
+	"github.com/arduino/arduino-flasher-cli/internal/store"
 	"github.com/arduino/arduino-flasher-cli/service"
 )
 
@@ -48,6 +49,7 @@ func main() {
 	}
 
 	rootCmd.PersistentFlags().StringVar(&format, "format", "text", "Output format (text, json)")
+	rootCmd.PersistentFlags().StringVar(&store.CacheDir, "cache-dir", "", "Directory of the image store (default: the user cache directory)")
 
 	rootCmd.AddCommand(
 		flash.NewFlashCmd(),

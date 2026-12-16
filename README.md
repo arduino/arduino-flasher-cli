@@ -35,7 +35,9 @@ arduino-flasher-cli remove --all                         # delete all the saved 
 arduino-flasher-cli prune                                # delete the files left by stopped or failed flashes
 ```
 
-`download --dest-dir` and `flash --temp-dir` do not use the image store.
+To use another folder, for example on a disk with more space, add `--cache-dir <folder>` to every command. `download --dest-dir` does not use the image store.
+
+A flash from App Lab uses the same image store: it uses an image saved by the CLI, and it continues a download that a stopped CLI flash left.
 
 ## Read an additional index
 
