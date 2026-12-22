@@ -41,6 +41,13 @@ if [ ! -f "$DEST"/resources_windows_amd64/qdl.exe ]; then
   tar -xzf "$DEST"/resources_windows_amd64/qdl_*_Windows_64bit.tar.gz -C "$DEST"/resources_windows_amd64 qdl.exe
 fi
 
+# Download and extract Windows arm64
+if [ ! -f "$DEST"/resources_windows_arm64/qdl.exe ]; then
+  mkdir -p "$DEST"/resources_windows_arm64
+  gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Windows_ARM64.tar.gz" --dir "$DEST"/resources_windows_arm64 --clobber
+  tar -xzf "$DEST"/resources_windows_arm64/qdl_*_Windows_ARM64.tar.gz -C "$DEST"/resources_windows_arm64 qdl.exe
+fi
+
 # Download and extract macOS 64-bit
 if [ ! -f "$DEST"/resources_darwin_amd64/qdl ]; then
   mkdir -p "$DEST"/resources_darwin_amd64
