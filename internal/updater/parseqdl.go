@@ -34,7 +34,8 @@ func parseQdlLogLine(line string) QDLLogLine {
 			Op:  Waiting,
 			Log: line,
 		}
-	case strings.HasPrefix(lower, "flashed"):
+	// Not the final summary: `flashed 38 partitions (...)`.
+	case strings.HasPrefix(lower, `flashed "`):
 		return QDLLogLine{
 			Op:  Flashed,
 			Log: line,
