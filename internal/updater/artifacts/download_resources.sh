@@ -17,35 +17,47 @@ TAG="v2.4-26"
 # before the colon as a remote host, failing with "Cannot connect to D".
 cd "$BASE_DIR"
 
-# Remove existing resource directories if they exist
-rm -rf resources_*
+# Each tag has its own folder, which is copied to the go:embed paths.
+DEST="resources_qdl/$TAG"
 
 # Download and extract Linux 64-bit
-mkdir -p resources_linux_amd64
-gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Linux_64bit.tar.gz" --dir resources_linux_amd64
-tar -xzf resources_linux_amd64/qdl_*_Linux_64bit.tar.gz -C resources_linux_amd64 qdl
+if [ ! -f "$DEST"/resources_linux_amd64/qdl ]; then
+  mkdir -p "$DEST"/resources_linux_amd64
+  gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Linux_64bit.tar.gz" --dir "$DEST"/resources_linux_amd64 --clobber
+  tar -xzf "$DEST"/resources_linux_amd64/qdl_*_Linux_64bit.tar.gz -C "$DEST"/resources_linux_amd64 qdl
+fi
 
 # Download and extract Linux arm64
-mkdir -p resources_linux_arm64
-gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Linux_ARM64.tar.gz" --dir resources_linux_arm64
-tar -xzf resources_linux_arm64/qdl_*_Linux_ARM64.tar.gz -C resources_linux_arm64 qdl
+if [ ! -f "$DEST"/resources_linux_arm64/qdl ]; then
+  mkdir -p "$DEST"/resources_linux_arm64
+  gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Linux_ARM64.tar.gz" --dir "$DEST"/resources_linux_arm64 --clobber
+  tar -xzf "$DEST"/resources_linux_arm64/qdl_*_Linux_ARM64.tar.gz -C "$DEST"/resources_linux_arm64 qdl
+fi
 
 # Download and extract Windows 32-bit
-mkdir -p resources_windows_amd64
-gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Windows_32bit.tar.gz" --dir resources_windows_amd64
-tar -xzf resources_windows_amd64/qdl_*_Windows_32bit.tar.gz -C resources_windows_amd64 qdl.exe
+if [ ! -f "$DEST"/resources_windows_amd64/qdl.exe ]; then
+  mkdir -p "$DEST"/resources_windows_amd64
+  gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_Windows_32bit.tar.gz" --dir "$DEST"/resources_windows_amd64 --clobber
+  tar -xzf "$DEST"/resources_windows_amd64/qdl_*_Windows_32bit.tar.gz -C "$DEST"/resources_windows_amd64 qdl.exe
+fi
 
 # Download and extract macOS 64-bit
-mkdir -p resources_darwin_amd64
-gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_macOS_64bit.tar.gz" --dir resources_darwin_amd64
-tar -xzf resources_darwin_amd64/qdl_*_macOS_64bit.tar.gz -C resources_darwin_amd64 qdl
+if [ ! -f "$DEST"/resources_darwin_amd64/qdl ]; then
+  mkdir -p "$DEST"/resources_darwin_amd64
+  gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_macOS_64bit.tar.gz" --dir "$DEST"/resources_darwin_amd64 --clobber
+  tar -xzf "$DEST"/resources_darwin_amd64/qdl_*_macOS_64bit.tar.gz -C "$DEST"/resources_darwin_amd64 qdl
+fi
 
 # Download and extract macOS arm64
-mkdir -p resources_darwin_arm64
-gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_macOS_arm64.tar.gz" --dir resources_darwin_arm64
-tar -xzf resources_darwin_arm64/qdl_*_macOS_arm64.tar.gz -C resources_darwin_arm64 qdl
+if [ ! -f "$DEST"/resources_darwin_arm64/qdl ]; then
+  mkdir -p "$DEST"/resources_darwin_arm64
+  gh release download "$TAG" --repo "$REPO" --pattern "qdl_*_macOS_arm64.tar.gz" --dir "$DEST"/resources_darwin_arm64 --clobber
+  tar -xzf "$DEST"/resources_darwin_arm64/qdl_*_macOS_arm64.tar.gz -C "$DEST"/resources_darwin_arm64 qdl
+fi
 
 # cleanup archive files
-rm -rf resources_*/*.tar.gz
+rm -rf "$DEST"/resources_*/*.tar.gz
+
+cp -R "$DEST/." .
 
 echo "All files downloaded, extracted, and organized successfully."
