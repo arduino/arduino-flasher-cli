@@ -45,6 +45,16 @@ func Default() (*Store, error) {
 	return New(filepath.Join(dir, "arduino-flasher-cli")), nil
 }
 
+// Root returns the store directory.
+func (s *Store) Root() string {
+	return s.root
+}
+
+// Size returns the bytes that the store uses. A missing store uses none.
+func (s *Store) Size() int64 {
+	return dirSize(s.root)
+}
+
 // Dir returns the images directory.
 func (s *Store) Dir() string {
 	return filepath.Join(s.root, "images")
