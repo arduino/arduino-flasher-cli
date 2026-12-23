@@ -218,7 +218,7 @@ type FlashRequest struct {
 	// The version of the image to flash. Required: the most recent image is not
 	// assumed, call List to pick one.
 	Version string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
-	// Ignored. The daemon uses the image store, set with --cache-dir.
+	// Ignored. The daemon uses the image store, set with --store-dir.
 	//
 	// Deprecated: Marked as deprecated in cc/arduino/flasher/v1/commands.proto.
 	TempPath string `protobuf:"bytes,2,opt,name=temp_path,json=tempPath,proto3" json:"temp_path,omitempty"`
@@ -428,7 +428,7 @@ type GetAvailableFreeSpaceRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Ignored. The daemon checks the disk of the image store, set with --cache-dir.
+	// Ignored. The daemon checks the disk of the image store, set with --store-dir.
 	//
 	// Deprecated: Marked as deprecated in cc/arduino/flasher/v1/commands.proto.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`

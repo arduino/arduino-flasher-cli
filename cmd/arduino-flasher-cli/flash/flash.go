@@ -66,14 +66,14 @@ NOTE: On Windows, required drivers are automatically installed with elevated pri
 			" " + os.Args[0] + " flash unoq ./my-image.tar.zst\n" +
 			" " + os.Args[0] + " flash unoq /path/to/debian-image.tar.zst \n" +
 			" " + os.Args[0] + " flash unoq /path/to/arduino-unoq-debian-image-20250915-173 \n" +
-			" " + os.Args[0] + " flash unoq --cache-dir /path/to/other/disk \n" +
+			" " + os.Args[0] + " flash unoq --store-dir /path/to/other/disk \n" +
 			" " + os.Args[0] + " flash unoq --preserve-user \n" +
 			" " + os.Args[0] + " flash unoq --root-size 12GB \n",
 
 		Args: cobra.MaximumNArgs(2),
 		Run: func(cmd *cobra.Command, args []string) {
 			if tempDir != "" {
-				store.CacheDir = tempDir
+				store.StoreDir = tempDir
 			}
 			checkDriversInstalled()
 			if serialStr != "" {
@@ -119,8 +119,8 @@ NOTE: On Windows, required drivers are automatically installed with elevated pri
 	appCmd.Flags().StringVar(&osStr, "os", "", "Distribution to download, if more than one is available")
 	appCmd.Flags().StringVarP(&serialStr, "serial", "s", "", "Serial number of the board as a decimal integer (e.g., 123456789) or a hexadecimal integer (e.g., 0x1A2B3C4D). Digit-only values are treated as decimal; prefix with 0x to force hexadecimal")
 	appCmd.Flags().BoolVarP(&forceYes, "yes", "y", false, "Automatically confirm all prompts")
-	appCmd.Flags().StringVar(&tempDir, "temp-dir", "", "Same as --cache-dir")
-	_ = appCmd.Flags().MarkDeprecated("temp-dir", "use --cache-dir")
+	appCmd.Flags().StringVar(&tempDir, "temp-dir", "", "Same as --store-dir")
+	_ = appCmd.Flags().MarkDeprecated("temp-dir", "use --store-dir")
 	appCmd.Flags().BoolVar(&keepImage, "keep", false, "Keep the image in the image store after a successful flash")
 	appCmd.Flags().BoolVar(&preserveUser, "preserve-user", false, "Preserve user partition")
 	appCmd.Flags().StringVar(&rootSizeStr, "root-size", "", "Size of the root partition (e.g. 10GB). Leave empty for autodetection")

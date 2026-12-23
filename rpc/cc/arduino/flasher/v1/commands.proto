@@ -55,7 +55,7 @@ message FlashRequest {
   // The version of the image to flash. Required: the most recent image is not
   // assumed, call List to pick one.
   string version = 1;
-  // Ignored. The daemon uses the image store, set with --cache-dir.
+  // Ignored. The daemon uses the image store, set with --store-dir.
   string temp_path = 2 [deprecated = true];
   // Preserve user partition if possible.
   bool preserve_user = 3;
@@ -87,7 +87,7 @@ message FlashResponse {
 }
 
 message GetAvailableFreeSpaceRequest {
-  // Ignored. The daemon checks the disk of the image store, set with --cache-dir.
+  // Ignored. The daemon checks the disk of the image store, set with --store-dir.
   string path = 1 [deprecated = true];
 }
 
