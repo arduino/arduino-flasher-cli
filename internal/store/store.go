@@ -36,13 +36,13 @@ func New(root string) *Store {
 	return &Store{root: root}
 }
 
-// CacheDir is the store directory set with --cache-dir. Empty uses the user cache directory.
-var CacheDir string
+// StoreDir is the store directory set with --store-dir. Empty uses the user cache directory.
+var StoreDir string
 
-// Default uses CacheDir, or the operating system's cache directory for the current user.
+// Default uses StoreDir, or the operating system's cache directory for the current user.
 func Default() (*Store, error) {
-	if CacheDir != "" {
-		return New(CacheDir), nil
+	if StoreDir != "" {
+		return New(StoreDir), nil
 	}
 	dir, err := os.UserCacheDir()
 	if err != nil {

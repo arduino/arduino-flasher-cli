@@ -48,7 +48,7 @@ func main() {
 	}
 
 	rootCmd.PersistentFlags().StringVar(&format, "format", "text", "Output format (text, json)")
-	rootCmd.PersistentFlags().StringVar(&store.CacheDir, "cache-dir", "", "Directory of the image store (default: the user cache directory)")
+	rootCmd.PersistentFlags().StringVar(&store.StoreDir, "store-dir", "", "Directory of the image store (default: the user cache directory)")
 
 	rootCmd.AddCommand(
 		flash.NewFlashCmd(),
