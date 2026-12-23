@@ -18,7 +18,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"slices"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -34,34 +34,82 @@ import (
 type Client struct {
 	httpClient *http.Client
 	headers    map[string]string
+	// indexDir stores a copy of each remote index.
+	indexDir string
 }
 
 // NewClient returns a client for the published indexes, and for any the
-// environment adds.
+// environment adds. It stores the published ones in the user config directory.
 func NewClient() *Client {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
 	return &Client{
 		httpClient: http.DefaultClient,
 		headers:    additionalHeaders(),
+		indexDir:   filepath.Join(dir, "arduino-flasher-cli", "indexes"),
 	}
 }
 
-// Fetch reads every index, newest release first. It is the only call that hits
-// the network.
+// Fetch reads every stored index, newest release first. It downloads an index
+// again when the stored copy is older than one hour. It reads the additional
+// indexes every time and does not store them.
 //
 // One index failing does not hide the rest: its error is returned alongside the
 // releases that could be read, so a caller should look at the releases first and
 // treat the error as a warning. No releases and no error means nothing is
 // published yet.
 func (c *Client) Fetch(ctx context.Context) (Releases, error) {
+	return c.fetch(ctx, time.Hour)
+}
+
+// Update downloads every index, then reads them as Fetch does.
+func (c *Client) Update(ctx context.Context) (Releases, error) {
+	return c.fetch(ctx, 0)
+}
+
+func (c *Client) fetch(ctx context.Context, maxAge time.Duration) (Releases, error) {
 	var res Releases
 	var errs []error
-	for _, index := range indexURLs() {
-		releases, err := c.load(ctx, index)
+	for name, index := range indexes {
+		file := filepath.Join(c.indexDir, name)
+		var downloadErr error
+		if info, err := os.Stat(file); err != nil || time.Since(info.ModTime()) >= maxAge {
+			if downloadErr = c.download(ctx, index, file); errors.Is(downloadErr, errNotPublished) {
+				continue
+			}
+		}
+		releases, err := load(file)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			// A broken copy is downloaded again on the next run.
+			_ = os.Remove(file)
+		}
+		switch {
+		case err == nil && downloadErr != nil:
+			errs = append(errs, fmt.Errorf("could not update the image index at %s, using the stored copy: %w", index, downloadErr))
+		case downloadErr != nil:
+			errs = append(errs, fmt.Errorf("could not read the image index at %s: %w", index, downloadErr))
+			continue
+		case errors.Is(err, os.ErrNotExist):
+			continue
+		case err != nil:
+			// Added here so load has only to say what went wrong.
+			errs = append(errs, fmt.Errorf("could not read the image index at %s: %w", index, err))
+			continue
+		}
+		res = append(res, releases...)
+	}
+	for _, index := range additionalURLs() {
+		data, err := c.get(ctx, index)
 		if errors.Is(err, errNotPublished) {
 			continue
 		}
+		var releases Releases
+		if err == nil {
+			releases, err = decode(data)
+		}
 		if err != nil {
-			// Added here so load has only to say what went wrong.
 			errs = append(errs, fmt.Errorf("could not read the image index at %s: %w", index, err))
 			continue
 		}
@@ -142,10 +190,11 @@ func (c *Client) DownloadFile(ctx context.Context, basePath *paths.Path, rel Rel
 // indexes is where images are published. An index holds the releases of any
 // number of boards and distributions, and which of them a release is for is the
 // release's own business: where it was fetched from says nothing. Nothing
-// outside this file picks one either, they are fetched as a set.
-var indexes = []*url.URL{
-	f.Must(url.Parse("https://downloads.arduino.cc/debian-im/Stable/info.json")),
-	f.Must(url.Parse("https://downloads.arduino.cc/ubuntu-im/Stable/info.json")),
+// outside this file picks one either, they are fetched as a set. The key is
+// the name of the stored copy.
+var indexes = map[string]*url.URL{
+	"stable-debian.json": f.Must(url.Parse("https://downloads.arduino.cc/debian-im/Stable/info.json")),
+	"stable-ubuntu.json": f.Must(url.Parse("https://downloads.arduino.cc/ubuntu-im/Stable/info.json")),
 }
 
 // Indexes beyond the published ones, separated by commas or newlines, for
@@ -153,9 +202,9 @@ var indexes = []*url.URL{
 // published stays visible.
 const additionalURLsEnv = "ARDUINO_FLASHER_ADDITIONAL_URLS"
 
-// indexURLs is every index to read.
-func indexURLs() []*url.URL {
-	out := slices.Clone(indexes)
+// additionalURLs are the indexes that the environment adds.
+func additionalURLs() []*url.URL {
+	var out []*url.URL
 	for _, field := range strings.FieldsFunc(os.Getenv(additionalURLsEnv), func(r rune) bool {
 		return r == ',' || r == '\n'
 	}) {
@@ -205,9 +254,46 @@ func (c *Client) addHeaders(req *http.Request) {
 	}
 }
 
-// load fetches and decodes a single index. What one holds is [index]; what it
+// load decodes a single stored index. What one holds is [index]; what it
 // becomes is [index.parse].
-func (c *Client) load(ctx context.Context, u *url.URL) (Releases, error) {
+func load(file string) (Releases, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	return decode(data)
+}
+
+// decode parses the JSON of an index.
+func decode(data []byte) (Releases, error) {
+	var idx index
+	if err := json.Unmarshal(data, &idx); err != nil {
+		return nil, fmt.Errorf("invalid JSON: %w", err)
+	}
+	return idx.parse(), nil
+}
+
+// download stores the remote index u in file. It removes the file when the
+// index is not published, and keeps it when the content is not JSON.
+func (c *Client) download(ctx context.Context, u *url.URL, file string) error {
+	data, err := c.get(ctx, u)
+	if errors.Is(err, errNotPublished) {
+		_ = os.Remove(file)
+	}
+	if err != nil {
+		return err
+	}
+	if !json.Valid(data) {
+		return errors.New("invalid JSON")
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		return err
+	}
+	return os.WriteFile(file, data, 0o600)
+}
+
+// get returns the content of the remote index u.
+func (c *Client) get(ctx context.Context, u *url.URL) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	if err != nil {
 		return nil, err
@@ -226,12 +312,7 @@ func (c *Client) load(ctx context.Context, u *url.URL) (Releases, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("unexpected status %s", resp.Status)
 	}
-
-	var idx index
-	if err := json.NewDecoder(resp.Body).Decode(&idx); err != nil {
-		return nil, fmt.Errorf("invalid JSON: %w", err)
-	}
-	return idx.parse(), nil
+	return io.ReadAll(resp.Body)
 }
 
 type downloadCallback func(current, total int64)

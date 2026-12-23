@@ -60,8 +60,7 @@ func runListCommand(ctx context.Context, boardID string, imageOs string) {
 		}
 	}
 
-	// One fetch, then filtered: nothing is cached, so asking per distribution
-	// would only be more round trips for releases already in hand.
+	// One fetch, then filtered.
 	all, err := registry.NewClient().Fetch(ctx)
 	if err != nil {
 		// One index failing should not hide the ones that did not.

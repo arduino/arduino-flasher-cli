@@ -23,8 +23,7 @@ func (s *flasherServerImpl) List(ctx context.Context, req *flasher.ListRequest) 
 		}
 	}
 
-	// One fetch, then filtered: nothing is cached, so asking again is a round
-	// trip for what is already in hand.
+	// One fetch, then filtered.
 	all, err := registry.NewClient().Fetch(ctx)
 	if err != nil && len(all) == 0 {
 		// Nothing could be read, as opposed to nothing being published.

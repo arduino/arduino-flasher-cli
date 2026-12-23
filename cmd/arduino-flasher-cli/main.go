@@ -19,6 +19,7 @@ import (
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/flash"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/imagestore"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/list"
+	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/updateindex"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/version"
 	"github.com/arduino/arduino-flasher-cli/cmd/feedback"
 	"github.com/arduino/arduino-flasher-cli/cmd/i18n"
@@ -56,6 +57,7 @@ func main() {
 		list.NewListCmd(),
 		download.NewDownloadCmd(),
 		imagestore.NewStoreCmd(),
+		updateindex.NewUpdateIndexCmd(),
 		version.NewVersionCmd(Version),
 		daemon.NewDaemonCommand(service.NewFlasherServer()),
 	)
