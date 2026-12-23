@@ -10,7 +10,7 @@ set -e
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 REPO="arduino/qdl-packing"
-TAG="v2.9.1-41"
+TAG="v2.9.1-44"
 
 # Work with paths relative to this script's directory: on Windows an absolute
 # path contains a drive letter (e.g. D:\a\...) and tar interprets everything
