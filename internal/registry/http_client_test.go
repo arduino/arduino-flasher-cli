@@ -8,17 +8,21 @@ package registry
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.bug.st/f"
 )
 
-// parseManifest reads an index the way [Client.load] does, so the wire format
+// parseManifest reads an index the way [decode] does, so the wire format
 // and what it is turned into are both covered without a server in the way.
 func parseManifest(t *testing.T, body string) Releases {
 	t.Helper()
@@ -186,15 +190,16 @@ func TestFilter(t *testing.T) {
 
 // serveIndexes points the registry at one stub index per body for the duration
 // of a test, so a snapshot spanning several of them can be exercised. An empty
-// body stands for an index that is not published yet.
-func serveIndexes(t *testing.T, bodies ...string) {
+// body stands for an index that is not published yet. The client stores the
+// indexes in a temporary directory.
+func serveIndexes(t *testing.T, bodies ...string) *Client {
 	t.Helper()
 	// Whoever is testing an unpublished index has this set, and a snapshot of
 	// theirs as well as the stubs is not what any of these tests mean.
 	t.Setenv(additionalURLsEnv, "")
 	original := indexes
-	indexes = nil
-	for _, body := range bodies {
+	indexes = map[string]*url.URL{}
+	for i, body := range bodies {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if body == "" {
 				w.WriteHeader(http.StatusNotFound)
@@ -206,15 +211,22 @@ func serveIndexes(t *testing.T, bodies ...string) {
 
 		stub, err := url.Parse(srv.URL)
 		require.NoError(t, err)
-		indexes = append(indexes, stub)
+		indexes[fmt.Sprintf("%d.json", i)] = stub
 	}
 	t.Cleanup(func() { indexes = original })
+	return testClient(t)
+}
+
+func testClient(t *testing.T) *Client {
+	c := NewClient()
+	c.indexDir = t.TempDir()
+	return c
 }
 
 func TestFetchSpansIndexes(t *testing.T) {
-	serveIndexes(t, twoBoardManifest, mixedOsManifest)
+	c := serveIndexes(t, twoBoardManifest, mixedOsManifest)
 
-	releases, err := NewClient().Fetch(context.Background())
+	releases, err := c.Fetch(context.Background())
 	require.NoError(t, err)
 	require.Len(t, releases, 8, "a snapshot spans every index")
 	assert.True(t, slices.IsSortedFunc(releases, func(a, b Release) int {
@@ -225,9 +237,9 @@ func TestFetchSpansIndexes(t *testing.T) {
 // An index that is not published yet is an ordinary state of affairs, so it is
 // passed over without a word.
 func TestFetchPassesOverUnpublishedIndex(t *testing.T) {
-	serveIndexes(t, twoBoardManifest, "")
+	c := serveIndexes(t, twoBoardManifest, "")
 
-	releases, err := NewClient().Fetch(context.Background())
+	releases, err := c.Fetch(context.Background())
 	require.NoError(t, err, "not being published yet is not a failure")
 	require.Len(t, releases, 3, "the published one is still read")
 
@@ -239,9 +251,9 @@ func TestFetchPassesOverUnpublishedIndex(t *testing.T) {
 // An index that is there but cannot be read is a different matter, and is
 // reported without costing the ones that could.
 func TestFetchReportsUnreadableIndex(t *testing.T) {
-	serveIndexes(t, twoBoardManifest, "<html>not an index at all</html>")
+	c := serveIndexes(t, twoBoardManifest, "<html>not an index at all</html>")
 
-	releases, err := NewClient().Fetch(context.Background())
+	releases, err := c.Fetch(context.Background())
 	require.ErrorContains(t, err, "could not read the image index at", "the one that failed is named")
 	require.Len(t, releases, 3, "the ones that could be read are still returned")
 
@@ -253,11 +265,103 @@ func TestFetchReportsUnreadableIndex(t *testing.T) {
 func TestFetchLiveIndexes(t *testing.T) {
 	// Against the real indexes, of which not all are published: whatever could
 	// be read is still returned, and the rest is only reported.
-	releases, err := NewClient().Fetch(context.Background())
+	releases, err := testClient(t).Fetch(context.Background())
 	require.NotEmpty(t, releases, "the published indexes should still be read: %v", err)
 	for _, r := range releases {
 		assert.NotEmpty(t, r.FileName, "the archive of %s should be named", r.Version)
 		assert.NotEmpty(t, r.Board, "the board of %s should be resolved", r.Version)
 		assert.NotEmpty(t, r.OS, "the distribution of %s should be resolved", r.Version)
 	}
+}
+
+// A saved index is used while it is fresh, and when an update fails.
+func TestFetchUsesSavedIndex(t *testing.T) {
+	var down bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write([]byte(twoBoardManifest))
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv(additionalURLsEnv, "")
+	original := indexes
+	indexes = map[string]*url.URL{"stable-debian.json": f.Must(url.Parse(srv.URL))}
+	t.Cleanup(func() { indexes = original })
+	c := testClient(t)
+
+	releases, err := c.Fetch(context.Background())
+	require.NoError(t, err)
+	require.Len(t, releases, 3)
+
+	down = true
+	releases, err = c.Fetch(context.Background())
+	require.NoError(t, err, "a fresh saved index needs no download")
+	require.Len(t, releases, 3)
+
+	releases, err = c.Update(context.Background())
+	require.ErrorContains(t, err, "using the stored copy")
+	require.Len(t, releases, 3, "the saved index is used when the update fails")
+}
+
+// An additional index is read on every call and is not stored.
+func TestFetchDoesNotStoreAdditionalIndex(t *testing.T) {
+	var down bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/missing/info.json":
+			w.WriteHeader(http.StatusNotFound)
+		case down:
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			_, _ = w.Write([]byte(twoBoardManifest))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv(additionalURLsEnv, srv.URL+"/debian-im/Stable/info.json,"+srv.URL+"/missing/info.json")
+	original := indexes
+	indexes = nil
+	t.Cleanup(func() { indexes = original })
+	c := testClient(t)
+
+	releases, err := c.Fetch(context.Background())
+	require.NoError(t, err, "an additional index that is not published is passed over")
+	require.Len(t, releases, 3)
+	entries, err := os.ReadDir(c.indexDir)
+	require.NoError(t, err)
+	require.Empty(t, entries, "an additional index is not stored")
+
+	down = true
+	releases, err = c.Fetch(context.Background())
+	require.ErrorContains(t, err, "could not read the image index at")
+	require.Empty(t, releases, "a fresh read is needed, so a failed one gives nothing")
+}
+
+// A stored index is removed when the index is no longer published.
+func TestUpdateRemovesUnpublishedIndex(t *testing.T) {
+	published := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !published {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte(twoBoardManifest))
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv(additionalURLsEnv, "")
+	original := indexes
+	indexes = map[string]*url.URL{"stable-debian.json": f.Must(url.Parse(srv.URL))}
+	t.Cleanup(func() { indexes = original })
+	c := testClient(t)
+
+	releases, err := c.Fetch(context.Background())
+	require.NoError(t, err)
+	require.Len(t, releases, 3)
+
+	published = false
+	releases, err = c.Update(context.Background())
+	require.NoError(t, err, "an index that is not published is not an error")
+	require.Empty(t, releases, "the stored copy of an unpublished index is not used")
+	require.NoFileExists(t, filepath.Join(c.indexDir, "stable-debian.json"))
 }
