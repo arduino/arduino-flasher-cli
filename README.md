@@ -27,12 +27,14 @@ To save an image, use `download`, or `flash` with `--keep`. The flash wizard ask
 If a flash stops or fails, run it again: it does not download the image again from the start.
 
 ```sh
-arduino-flasher-cli download unoq                        # save the latest image
-arduino-flasher-cli flash unoq --keep                    # flash, and save the image
-arduino-flasher-cli list unoq                            # the STORED column shows the saved images
-arduino-flasher-cli remove unoq --version 20250915-173   # delete one saved image
-arduino-flasher-cli remove --all                         # delete all the saved images
-arduino-flasher-cli prune                                # delete the files left by stopped or failed flashes
+arduino-flasher-cli download unoq                              # save the latest image
+arduino-flasher-cli flash unoq --keep                          # flash, and save the image
+arduino-flasher-cli list unoq                                  # the STORED column shows the saved images
+arduino-flasher-cli store                                      # show the image store folder and the space it uses
+arduino-flasher-cli store list                                 # list the saved images and their size
+arduino-flasher-cli store remove unoq --version 20250915-173   # delete one saved image
+arduino-flasher-cli store prune                                # delete the files left by stopped or failed flashes
+arduino-flasher-cli store prune --all                          # delete everything in the image store
 ```
 
 `download --dest-dir` and `flash --temp-dir` do not use the image store.

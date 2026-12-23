@@ -121,7 +121,7 @@ func TestPruneKeepsOnlyStoredImages(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(temp.Join("payload").String(), []byte("crash"), 0o600))
 
-	freed, err := c.Prune()
+	freed, err := c.Prune(false)
 	require.NoError(t, err)
 	require.Equal(t, int64(len("partial")+len("old")+len("crash")), freed)
 	require.FileExists(t, kept)
@@ -134,4 +134,41 @@ func TestPruneKeepsOnlyStoredImages(t *testing.T) {
 	entries, err = os.ReadDir(c.Dir())
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "only the stored image stays")
+}
+
+func TestPruneAllRemovesEverything(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	c := New(root)
+	rel := testRelease()
+	_, _, err := c.Get(ctx, rel, true, downloadContents(rel, "test image"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(c.Dir(), ".partial", "partial.tar.zst"), []byte("partial"), 0o600))
+	temp := filepath.Join(root, "extract-123")
+	require.NoError(t, os.MkdirAll(temp, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(temp, "payload"), []byte("crash"), 0o600))
+	want := int64(len("test image") + len("partial") + len("crash"))
+	require.Equal(t, want, c.Size())
+
+	freed, err := c.Prune(true)
+	require.NoError(t, err)
+	require.Equal(t, want, freed)
+	require.Zero(t, c.Size())
+	entries, err := os.ReadDir(root)
+	require.NoError(t, err)
+	require.Empty(t, entries, "the store directory is empty")
+	names, err := c.Stored()
+	require.NoError(t, err)
+	require.Empty(t, names)
+}
+
+func TestMissingStoreIsEmpty(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "missing")
+	c := New(root)
+	require.Equal(t, root, c.Root())
+	require.Zero(t, c.Size())
+	freed, err := c.Prune(true)
+	require.NoError(t, err)
+	require.Zero(t, freed)
+	require.NoDirExists(t, root, "prune does not create the store")
 }

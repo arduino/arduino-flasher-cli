@@ -27,8 +27,9 @@ func (s *Store) Remove(name string) error {
 	return nil
 }
 
-// Prune removes everything in the store except the stored archives, and returns the freed bytes.
-func (s *Store) Prune() (int64, error) {
+// Prune removes everything in the store except the stored archives, or everything
+// with all, and returns the freed bytes.
+func (s *Store) Prune(all bool) (int64, error) {
 	entries, err := os.ReadDir(s.root)
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
@@ -38,7 +39,7 @@ func (s *Store) Prune() (int64, error) {
 	}
 	var others []string
 	for _, entry := range entries {
-		if path := filepath.Join(s.root, entry.Name()); path != s.Dir() {
+		if path := filepath.Join(s.root, entry.Name()); all || path != s.Dir() {
 			others = append(others, path)
 		}
 	}
@@ -53,19 +54,26 @@ func (s *Store) Prune() (int64, error) {
 	}
 	var freed int64
 	for _, other := range others {
-		_ = filepath.WalkDir(other, func(_ string, entry fs.DirEntry, err error) error {
-			if err == nil && entry.Type().IsRegular() {
-				if info, err := entry.Info(); err == nil {
-					freed += info.Size()
-				}
-			}
-			return nil
-		})
+		freed += dirSize(other)
 		if err := os.RemoveAll(other); err != nil {
 			return freed, fmt.Errorf("could not remove %s: %w", other, err)
 		}
 	}
 	return freed, nil
+}
+
+// dirSize returns the bytes of the regular files in path. It skips what it cannot read.
+func dirSize(path string) int64 {
+	var size int64
+	_ = filepath.WalkDir(path, func(_ string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			if info, err := entry.Info(); err == nil {
+				size += info.Size()
+			}
+		}
+		return nil
+	})
+	return size
 }
 
 func isStored(entry fs.DirEntry) bool {
