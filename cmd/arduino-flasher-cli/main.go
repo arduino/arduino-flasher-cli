@@ -52,7 +52,7 @@ func main() {
 	}
 
 	rootCmd.PersistentFlags().StringVar(&format, "format", "text", "Output format (text, json)")
-    rootCmd.PersistentFlags().StringVar(&loglevel, "log-level", "info", "Log level (debug, info, warn, error)")
+	rootCmd.PersistentFlags().StringVar(&loglevel, "log-level", "info", "Log level (debug, info, warn, error)")
 	rootCmd.AddCommand(
 		flash.NewFlashCmd(),
 		drivers.NewInstallDriversCmd(),
