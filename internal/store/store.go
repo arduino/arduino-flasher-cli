@@ -36,8 +36,14 @@ func New(root string) *Store {
 	return &Store{root: root}
 }
 
-// Default uses the operating system's cache directory for the current user.
+// StoreDir is the store directory set with --store-dir. Empty uses the user cache directory.
+var StoreDir string
+
+// Default uses StoreDir, or the operating system's cache directory for the current user.
 func Default() (*Store, error) {
+	if StoreDir != "" {
+		return New(StoreDir), nil
+	}
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return nil, fmt.Errorf("could not find the user cache directory: %w", err)
@@ -60,20 +66,17 @@ func (s *Store) Dir() string {
 	return filepath.Join(s.root, "images")
 }
 
-// TempDir creates a temporary directory in parent, or in the default store when
-// parent is empty. The caller removes it; Prune removes one that a crash left.
-func TempDir(prefix, parent string) (*paths.Path, error) {
-	if parent == "" {
-		s, err := Default()
-		if err != nil {
-			return nil, err
-		}
-		parent = s.root
-		if err := os.MkdirAll(parent, 0o750); err != nil {
-			return nil, fmt.Errorf("could not create the image store: %w", err)
-		}
+// TempDir creates a temporary directory in the default store. The caller removes
+// it; Prune removes one that a crash left.
+func TempDir(prefix string) (*paths.Path, error) {
+	s, err := Default()
+	if err != nil {
+		return nil, err
 	}
-	temp, err := paths.MkTempDir(parent, prefix)
+	if err := os.MkdirAll(s.root, 0o750); err != nil {
+		return nil, fmt.Errorf("could not create the image store: %w", err)
+	}
+	temp, err := paths.MkTempDir(s.root, prefix)
 	if err != nil {
 		return nil, fmt.Errorf("could not create a temporary directory: %w", err)
 	}
