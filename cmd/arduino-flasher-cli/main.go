@@ -17,6 +17,7 @@ import (
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/download"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/drivers"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/flash"
+	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/imagestore"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/list"
 	"github.com/arduino/arduino-flasher-cli/cmd/arduino-flasher-cli/version"
 	"github.com/arduino/arduino-flasher-cli/cmd/feedback"
@@ -52,6 +53,7 @@ func main() {
 		drivers.NewInstallDriversCmd(),
 		list.NewListCmd(),
 		download.NewDownloadCmd(),
+		imagestore.NewStoreCmd(),
 		version.NewVersionCmd(Version),
 		daemon.NewDaemonCommand(service.NewFlasherServer()),
 	)
