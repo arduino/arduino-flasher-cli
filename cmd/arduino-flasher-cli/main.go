@@ -27,6 +27,7 @@ import (
 // Version will be set a build time with -ldflags
 var Version string = "0.0.0-dev"
 var format string
+var loglevel string
 
 func main() {
 	rootCmd := &cobra.Command{
@@ -40,13 +41,18 @@ func main() {
 				feedback.Fatal(i18n.Tr("Invalid output format: %s", format), feedback.ErrBadArgument)
 			}
 			feedback.SetFormat(format)
+			var level slog.Level
+			if err := level.UnmarshalText([]byte(loglevel)); err != nil {
+				feedback.Fatal(i18n.Tr("Invalid log level: %s", loglevel), feedback.ErrBadArgument)
+			}
+			slog.SetLogLoggerLevel(level)
 		},
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 
 	rootCmd.PersistentFlags().StringVar(&format, "format", "text", "Output format (text, json)")
-
+	rootCmd.PersistentFlags().StringVar(&loglevel, "log-level", "info", "Log level (debug, info, warn, error)")
 	rootCmd.AddCommand(
 		flash.NewFlashCmd(),
 		drivers.NewInstallDriversCmd(),
