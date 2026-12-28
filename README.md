@@ -22,7 +22,7 @@ Build it with `task build` and run:
 
 The flasher can save the images it downloads, so you do not download the same image again when you flash another board. The images are saved in the `arduino-flasher-cli` folder of your user cache: `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LocalAppData%` on Windows.
 
-To save an image, use `download`, or `flash` with `--keep`. The flash wizard asks if you want to save it. `flash` always uses a saved image when there is one.
+To save an image, use `download`, or `flash` with `--keep`. The flash wizard asks if you want to save it. `flash` always uses a saved image when there is one, and never removes it.
 
 If a flash stops or fails, run it again: it does not download the image again from the start.
 

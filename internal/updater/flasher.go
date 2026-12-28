@@ -42,7 +42,7 @@ type FlashOptions struct {
 	PreserveUser bool
 	TempDir      string
 	RootSize     uint64
-	// Keep stores the archive in the image store after a successful flash.
+	// Keep stores a new download in the image store.
 	Keep bool
 }
 

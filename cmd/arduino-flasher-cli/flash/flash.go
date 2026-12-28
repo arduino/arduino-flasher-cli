@@ -116,7 +116,7 @@ NOTE: On Windows, required drivers are automatically installed with elevated pri
 	appCmd.Flags().StringVarP(&serialStr, "serial", "s", "", "Serial number of the board as a decimal integer (e.g., 123456789) or a hexadecimal integer (e.g., 0x1A2B3C4D). Digit-only values are treated as decimal; prefix with 0x to force hexadecimal")
 	appCmd.Flags().BoolVarP(&forceYes, "yes", "y", false, "Automatically confirm all prompts")
 	appCmd.Flags().StringVar(&tempDir, "temp-dir", "", "Path to the directory in which the image will be downloaded and extracted, without the image store")
-	appCmd.Flags().BoolVar(&keepImage, "keep", false, "Keep the image in the image store after a successful flash")
+	appCmd.Flags().BoolVar(&keepImage, "keep", false, "Keep a new download in the image store. A stored image is always kept")
 	appCmd.Flags().BoolVar(&preserveUser, "preserve-user", false, "Preserve user partition")
 	appCmd.Flags().StringVar(&rootSizeStr, "root-size", "", "Size of the root partition (e.g. 10GB). Leave empty for autodetection")
 	appCmd.MarkFlagsMutuallyExclusive("keep", "temp-dir")
