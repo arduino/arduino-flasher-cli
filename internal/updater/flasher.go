@@ -80,7 +80,7 @@ func FlashImage(ctx context.Context, imagePath *paths.Path, boardID string, opts
 			return err
 		}
 
-		if err := ExtractImage(ctx, imagePath, temp); err != nil {
+		if err := ExtractImage(ctx, imagePath, temp, feedback.Print); err != nil {
 			return fmt.Errorf("error extracting the archive: %v", err)
 		}
 		imagePath = temp

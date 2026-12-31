@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/arduino/go-paths-helper"
-	"github.com/codeclysm/extract/v4"
 
 	"github.com/arduino/arduino-flasher-cli/internal/registry"
 	"github.com/arduino/arduino-flasher-cli/internal/updater"
@@ -97,22 +96,15 @@ func (s *flasherServerImpl) Flash(req *flasher.FlashRequest, stream flasher.Flas
 	}
 	downloadCB.End(true, "")
 
-	tmpZipFile, err := tmpZip.Open()
-	if err != nil {
-		return fmt.Errorf("could not open archive: %w", err)
-	}
-	defer tmpZipFile.Close()
-
 	extractPath := tmpPath.Join("extracted")
 	defer func() {
 		_ = extractPath.RemoveAll()
 	}()
 	extractCB(&flasher.TaskProgress{Name: taskExtract, Message: "Extracting image archive"})
-	if err := extract.Archive(ctx, tmpZipFile, extractPath.String(), func(s string) string {
+	if err := updater.ExtractImage(ctx, tmpZip, extractPath, func(s string) {
 		extractCB(&flasher.TaskProgress{Name: taskExtract, Message: s})
-		return s
 	}); err != nil {
-		return fmt.Errorf("could not extract archive: %w", err)
+		return err
 	}
 	extractCB(&flasher.TaskProgress{Name: taskExtract, Completed: true})
 

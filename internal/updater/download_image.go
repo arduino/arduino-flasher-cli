@@ -28,7 +28,7 @@ func DownloadAndExtract(ctx context.Context, rel registry.Release, temp *paths.P
 		return fmt.Errorf("error downloading the image: %v", err)
 	}
 
-	if err := ExtractImage(ctx, tmpZip, temp); err != nil {
+	if err := ExtractImage(ctx, tmpZip, temp, feedback.Print); err != nil {
 		return fmt.Errorf("error extracting the image: %v", err)
 	}
 	return nil
@@ -56,17 +56,16 @@ func DownloadImage(ctx context.Context, rel registry.Release, downloadPath *path
 	return tmpZip, nil
 }
 
-func ExtractImage(ctx context.Context, archive, temp *paths.Path) error {
-	// Unzip the image
-	feedback.Print(i18n.Tr("Unzipping image"))
+func ExtractImage(ctx context.Context, archive, temp *paths.Path, cb func(string)) error {
 	tmpZipFile, err := archive.Open()
 	if err != nil {
 		return fmt.Errorf("could not open archive: %w", err)
 	}
 	defer tmpZipFile.Close()
 
+	cb(i18n.Tr("Unzipping image"))
 	if err := extract.Archive(ctx, tmpZipFile, temp.String(), func(s string) string {
-		feedback.Print(s)
+		cb(s)
 		return s
 	}); err != nil {
 		return fmt.Errorf("could not extract archive: %w", err)
