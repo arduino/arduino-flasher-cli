@@ -101,15 +101,16 @@ func (s *flasherServerImpl) Flash(req *flasher.FlashRequest, stream flasher.Flas
 		_ = extractPath.RemoveAll()
 	}()
 	extractCB(&flasher.TaskProgress{Name: taskExtract, Message: "Extracting image archive"})
-	if err := updater.ExtractImage(ctx, tmpZip, extractPath, func(s string) {
+	archive, err := updater.ExtractImage(ctx, tmpZip, extractPath, func(s string) {
 		extractCB(&flasher.TaskProgress{Name: taskExtract, Message: s})
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	extractCB(&flasher.TaskProgress{Name: taskExtract, Completed: true})
 
 	flashCB(&flasher.TaskProgress{Name: taskFlash, Message: "Flashing image"})
-	if err := updater.FlashBoard(ctx, req.Serial, extractPath, rel.Version, board.ID, req.GetPreserveUser(), 0, func(fe updater.FlashEvent) {
+	if err := updater.FlashBoard(ctx, req.Serial, extractPath, archive, rel.Version, board.ID, req.GetPreserveUser(), 0, func(fe updater.FlashEvent) {
 		flashCB(&flasher.TaskProgress{
 			Name:     taskFlash,
 			Message:  fe.Log,

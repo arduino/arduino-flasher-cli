@@ -33,8 +33,9 @@ import (
 
 const (
 	GiB               = uint64(1024 * 1024 * 1024)
-	DownloadDiskSpace = uint64(12)
-	ExtractDiskSpace  = uint64(10)
+	DownloadDiskSpace = uint64(4)  // the archive and its flash folder
+	ExtractDiskSpace  = uint64(10) // an archive qdl cannot read, extracted whole
+	FlashDirDiskSpace = uint64(1)  // the flash folder only
 	yesPrompt         = "yes"
 )
 
@@ -59,16 +60,18 @@ func DownloadAndFlash(ctx context.Context, boardID string, rel registry.Release,
 		return err
 	}
 
-	if err := DownloadAndExtract(ctx, rel, temp); err != nil {
+	archive, err := DownloadAndExtract(ctx, rel, temp)
+	if err != nil {
 		return fmt.Errorf("could not download and extract the image: %v", err)
 	}
 
-	return FlashBoard(ctx, opts.Serial, temp, rel.Version, boardID, opts.PreserveUser, opts.RootSize, nil)
+	return FlashBoard(ctx, opts.Serial, temp, archive, rel.Version, boardID, opts.PreserveUser, opts.RootSize, nil)
 }
 
 // FlashImage flashes an image already on disk, extracting it first when it is an
 // archive. The image does not say which board it is for, so the caller tells.
 func FlashImage(ctx context.Context, imagePath *paths.Path, boardID string, opts FlashOptions) error {
+	var archive *ImageArchive
 	if !imagePath.IsDir() {
 		temp, err := SetTempDir("extract-", opts.TempDir)
 		if err != nil {
@@ -76,17 +79,22 @@ func FlashImage(ctx context.Context, imagePath *paths.Path, boardID string, opts
 		}
 		defer func() { _ = temp.RemoveAll() }()
 
-		if err := checkFreeSpace(temp, ExtractDiskSpace, "extraction"); err != nil {
+		requiredGiB := ExtractDiskSpace
+		if canStream(imagePath) {
+			requiredGiB = FlashDirDiskSpace
+		}
+		if err := checkFreeSpace(temp, requiredGiB, "extraction"); err != nil {
 			return err
 		}
 
-		if err := ExtractImage(ctx, imagePath, temp, feedback.Print); err != nil {
+		archive, err = ExtractImage(ctx, imagePath, temp, feedback.Print)
+		if err != nil {
 			return fmt.Errorf("error extracting the archive: %v", err)
 		}
 		imagePath = temp
 	}
 
-	return FlashBoard(ctx, opts.Serial, imagePath, imagePath.Base(), boardID, opts.PreserveUser, opts.RootSize, nil)
+	return FlashBoard(ctx, opts.Serial, imagePath, archive, imagePath.Base(), boardID, opts.PreserveUser, opts.RootSize, nil)
 }
 
 func checkFreeSpace(dir *paths.Path, requiredGiB uint64, what string) error {
@@ -121,7 +129,9 @@ const (
 	SystemReservedBytes uint64 = 1 * GiB
 )
 
-func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *paths.Path, version string, boardID string, preserveUser bool, rootSize uint64, callback FlashCallback) error {
+// FlashBoard flashes the image in downloadedImagePath. When archive is not nil,
+// qdl reads from it the files missing there.
+func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *paths.Path, archive *ImageArchive, version string, boardID string, preserveUser bool, rootSize uint64, callback FlashCallback) error {
 	qdlPath, cleanup, err := installQdl()
 	if err != nil {
 		return err
@@ -193,7 +203,7 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 					defer binCleanup()
 
 					rawProgramFile := flashDir.Join(rawProgram)
-					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, imageTable.RootPartition.FirstLBA, userdataStart, nil)
+					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, imageTable.RootPartition.FirstLBA, userdataStart, archive)
 					if err != nil {
 						return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 					}
@@ -242,7 +252,7 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 			defer binCleanup()
 
 			rawProgramFile := flashDir.Join(rawProgram)
-			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, table.RootPartition.FirstLBA, userdataStart, nil)
+			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, table.RootPartition.FirstLBA, userdataStart, archive)
 			if err != nil {
 				return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 			}
@@ -255,7 +265,12 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 	if err != nil {
 		return err
 	}
-	args, err := appendBoardSerial([]string{qdlPath.String(), "--allow-missing", "--storage", "emmc", "prog_firehose_ddr.elf", rawProgram, "patch0.xml"}, serialStr)
+	args := []string{qdlPath.String(), "--allow-missing", "--storage", "emmc"}
+	if archive != nil {
+		// The files on disk come first, so the patched GPT and rawprogram are used.
+		args = append(args, "-i", ".", "-i", archive.Path.String()+"::"+archive.FlashDir)
+	}
+	args, err = appendBoardSerial(append(args, "prog_firehose_ddr.elf", rawProgram, "patch0.xml"), serialStr)
 	if err != nil {
 		return err
 	}
