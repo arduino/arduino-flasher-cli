@@ -71,7 +71,7 @@ func TestMoveUserdata(t *testing.T) {
 	require.NoError(t, rootImage.WriteFile(nil))
 	require.NoError(t, os.Truncate(rootImage.String(), int64(2*GiB)))
 
-	resizedFileName, _, err := MoveUserdata(rawProgramFile, 2033984, 2033984+(3*GiB)/512)
+	resizedFileName, _, err := MoveUserdata(rawProgramFile, 2033984, 2033984+(3*GiB)/512, nil)
 	require.NoError(t, err)
 
 	resizedFile := flashDir.Join(resizedFileName)
@@ -85,6 +85,6 @@ func TestMoveUserdata(t *testing.T) {
 	require.Equal(t, string(want), string(got))
 
 	require.NoError(t, os.Truncate(rootImage.String(), int64(3*GiB)+1))
-	_, _, err = MoveUserdata(rawProgramFile, 2033984, 2033984+(3*GiB)/512)
+	_, _, err = MoveUserdata(rawProgramFile, 2033984, 2033984+(3*GiB)/512, nil)
 	require.ErrorContains(t, err, "does not fit before the user partition")
 }

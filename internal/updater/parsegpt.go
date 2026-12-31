@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 
@@ -141,7 +142,8 @@ var filenameRegex = regexp.MustCompile(`filename="([^"]+)"`)
 
 // MoveUserdata starts userdata at userdataStart. It fails if the root image, written at rootStart,
 // does not end before userdataStart.
-func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64) (string, func(), error) {
+// The root image is looked up in archive, when not nil.
+func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64, archive *ImageArchive) (string, func(), error) {
 	f, err := rawProgramFile.Open()
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to open rawprogram0.xml file: %v", err)
@@ -154,11 +156,19 @@ func MoveUserdata(rawProgramFile *paths.Path, rootStart, userdataStart uint64) (
 		line := scanner.Text()
 		if strings.Contains(line, rootfsPartitionName) {
 			if match := filenameRegex.FindStringSubmatch(line); len(match) > 1 {
-				info, err := rawProgramFile.Parent().Join(match[1]).Stat()
+				var size int64
+				if archive != nil {
+					size, err = archive.FileSize(match[1])
+				} else {
+					var info os.FileInfo
+					if info, err = rawProgramFile.Parent().Join(match[1]).Stat(); err == nil {
+						size = info.Size()
+					}
+				}
 				if err != nil {
 					return "", nil, err
 				}
-				if rootStart*512+uint64(info.Size()) > userdataStart*512 { // nolint: gosec
+				if rootStart*512+uint64(size) > userdataStart*512 { // nolint: gosec
 					return "", nil, fmt.Errorf("the root image %s does not fit before the user partition", match[1])
 				}
 			}

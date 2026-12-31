@@ -193,7 +193,7 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 					defer binCleanup()
 
 					rawProgramFile := flashDir.Join(rawProgram)
-					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, imageTable.RootPartition.FirstLBA, userdataStart)
+					rawProgram, cleanup, err = MoveUserdata(rawProgramFile, imageTable.RootPartition.FirstLBA, userdataStart, nil)
 					if err != nil {
 						return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 					}
@@ -242,7 +242,7 @@ func FlashBoard(ctx context.Context, serialStr string, downloadedImagePath *path
 			defer binCleanup()
 
 			rawProgramFile := flashDir.Join(rawProgram)
-			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, table.RootPartition.FirstLBA, userdataStart)
+			rawProgram, cleanup, err = MoveUserdata(rawProgramFile, table.RootPartition.FirstLBA, userdataStart, nil)
 			if err != nil {
 				return fmt.Errorf("could not move userdata partition in rawprogram0.xml: %w", err)
 			}
